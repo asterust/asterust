@@ -6,8 +6,11 @@
 //! - [`[edit protocols]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-protocols.html)
 
 pub mod bgp;
+mod group_membership;
+pub mod igmp;
 pub mod isis;
 pub mod ldp;
+pub mod mld;
 pub mod mpls;
 pub mod ospf;
 pub mod pim;
@@ -21,6 +24,8 @@ pub use bgp::{
     PathSelection, PeerAutoDiscovery, PrefixLimit, RemovePrivate,
 };
 pub use bgp::{BgpSrv6, BgpSrv6Locator, BgpSrv6MicroSid};
+pub use group_membership::{GroupMembership, MembershipInterface, MembershipStaticGroup, MembershipStaticSource};
+pub use igmp::{Igmp, IgmpInterface};
 pub use isis::{
     Isis, IsisBackupSpfOptions, IsisBfd, IsisDynamicOverload, IsisGracefulRestart, IsisInterface, IsisInterfaceLevel,
     IsisLevel, IsisOverload, IsisSourcePacketRouting, IsisSpfOptions, IsisTeFamily, IsisTopologies,
@@ -30,6 +35,7 @@ pub use ldp::{
     Ldp, LdpAutoTargetedSession, LdpDualTransport, LdpGracefulRestart, LdpInterface, LdpLinkProtection,
     LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
 };
+pub use mld::{Mld, MldInterface};
 pub use mpls::{Mpls, MplsAdminGroup, MplsInterface, MplsLogUpdown, MplsPathMtu};
 pub use ospf::{
     Ospf, OspfArea, OspfAreaRange, OspfAuthentication, OspfBackupSpfOptions, OspfBfd, OspfDatabaseProtection,
