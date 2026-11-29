@@ -7,8 +7,11 @@
 
 pub mod bgp;
 pub mod evpn;
+mod group_membership;
+pub mod igmp;
 pub mod isis;
 pub mod ldp;
+pub mod mld;
 pub mod mpls;
 pub mod ospf;
 pub mod pim;
@@ -26,6 +29,8 @@ pub use evpn::{
     Evpn, EvpnAssistedReplication, EvpnDuplicateMacDetection, EvpnInterface, EvpnMacLimit, EvpnMacList,
     EvpnRemoteIpHostRoutes, EvpnVniOptions, EvpnVrfTarget,
 };
+pub use group_membership::{GroupMembership, MembershipInterface, MembershipStaticGroup, MembershipStaticSource};
+pub use igmp::{Igmp, IgmpInterface};
 pub use isis::{
     Isis, IsisBackupSpfOptions, IsisBfd, IsisDynamicOverload, IsisGracefulRestart, IsisInterface, IsisInterfaceLevel,
     IsisLevel, IsisOverload, IsisSourcePacketRouting, IsisSpfOptions, IsisTeFamily, IsisTopologies,
@@ -35,6 +40,7 @@ pub use ldp::{
     Ldp, LdpAutoTargetedSession, LdpDualTransport, LdpGracefulRestart, LdpInterface, LdpLinkProtection,
     LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
 };
+pub use mld::{Mld, MldInterface};
 pub use mpls::{Mpls, MplsAdminGroup, MplsInterface, MplsLogUpdown, MplsPathMtu};
 pub use ospf::{
     Ospf, OspfArea, OspfAreaRange, OspfAuthentication, OspfBackupSpfOptions, OspfBfd, OspfDatabaseProtection,
