@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.16](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.15...asterust-junos-v0.3.16) - 2026-11-29
+
+### Added
+
+- *(junos)* ground mpls router-wide fixtures in the MPLS guide and read auto-bandwidth blocks
+- *(junos)* parse router-wide mpls traceoptions, statistics, diffserv-te and defaults
+
+### Other
+
+- Merge pull request #160 from asterust/release-plz-2026-11-29T23-11-13Z
+
 ## [0.3.15](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.14...asterust-junos-v0.3.15) - 2026-11-29
 
 ### Added
