@@ -13,7 +13,8 @@
 use crate::{arg_of, toggle};
 use asterust::config::ConfigLine;
 
-/// A `session <address>` or `session-group <prefix>` entry of LDP. The `authentication-key` is never extracted.
+/// A `session <address>` or `session-group <prefix>` entry of LDP. The `authentication-key` is read only with the
+/// `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LdpSession {
@@ -22,6 +23,8 @@ pub struct LdpSession {
     pub authentication_algorithm: Option<String>,
     /// An `authentication-key` is configured.
     pub has_authentication_key: bool,
+    /// The `authentication-key`; `None` unless the `secrets` feature is enabled.
+    pub authentication_key: Option<crate::Secret>,
     pub authentication_key_chain: Option<String>,
     pub downstream_on_demand: bool,
     /// `Some(true)` for `mtu-discovery`, `Some(false)` for `no-mtu-discovery`.
@@ -35,6 +38,7 @@ pub(super) fn parse_session(name: &str, session: &ConfigLine) -> LdpSession {
         name: name.to_string(),
         authentication_algorithm: field("authentication-algorithm"),
         has_authentication_key: arg_of(session, "authentication-key").is_some(),
+        authentication_key: crate::secret_value(arg_of(session, "authentication-key")),
         authentication_key_chain: field("authentication-key-chain"),
         downstream_on_demand: crate::has_leaf(session, "downstream-on-demand"),
         mtu_discovery: toggle(session, "mtu-discovery"),

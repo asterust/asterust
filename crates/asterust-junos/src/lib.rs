@@ -14,6 +14,10 @@
 //!
 //! Statements deactivated with `inactive:` are skipped. `| display set` output is not supported.
 //!
+//! Passwords, keys and shared secrets are not read by default; the matching `has_*` flags only say
+//! whether one is configured. Enable the `secrets` feature to also fill the [`Secret`] fields, which
+//! hold the value as written (usually the encrypted `$9$...` form) and never print it in `Debug`.
+//!
 //! Each module documents its configuration path and links to the matching pages of the Junos CLI
 //! Reference.
 //!
@@ -37,9 +41,12 @@ pub mod policy_options;
 pub mod protocols;
 pub mod routing_instances;
 pub mod routing_options;
+mod secret;
 pub mod system;
 
 pub use device::JunosDevice;
+pub(crate) use secret::secret_value;
+pub use secret::Secret;
 
 use asterust::config::{Config, ConfigLine};
 

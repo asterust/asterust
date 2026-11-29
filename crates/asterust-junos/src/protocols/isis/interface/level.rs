@@ -19,7 +19,7 @@ use crate::{active_children, split_name, value_after};
 use asterust::config::ConfigLine;
 
 /// A `level <1|2>` entry of an IS-IS interface, written `level 1 disable;`, `level 2 metric 10;` or as a block.
-/// The `hello-authentication-key` is never extracted.
+/// The `hello-authentication-key` is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct IsisInterfaceLevel {
@@ -41,6 +41,8 @@ pub struct IsisInterfaceLevel {
     pub hello_authentication_type: Option<String>,
     /// A `hello-authentication-key` is configured.
     pub has_hello_authentication_key: bool,
+    /// The `hello-authentication-key`; `None` unless the `secrets` feature is enabled.
+    pub hello_authentication_key: Option<crate::Secret>,
     pub hello_authentication_key_chain: Option<String>,
     /// The `srv6-adjacency-segment` locators of the level and of its `lan-neighbor` entries.
     pub srv6_adjacency_segments: Vec<IsisSrv6AdjacencySegment>,
@@ -67,6 +69,7 @@ pub(super) fn parse_level(arg: &str, level: &ConfigLine) -> IsisInterfaceLevel {
         ipv6_unicast_metric: value_after(&words, "ipv6-unicast-metric"),
         hello_authentication_type: value_after(&words, "hello-authentication-type"),
         has_hello_authentication_key: words.contains(&"hello-authentication-key"),
+        hello_authentication_key: crate::secret_value(value_after(&words, "hello-authentication-key").as_deref()),
         hello_authentication_key_chain: value_after(&words, "hello-authentication-key-chain"),
         srv6_adjacency_segments: {
             let mut segments = parse_adjacency_segments(level, None);
@@ -135,6 +138,10 @@ protocols {
         assert_eq!(level.priority.as_deref(), Some("100"));
         assert_eq!(level.hello_authentication_type.as_deref(), Some("md5"));
         assert!(level.has_hello_authentication_key);
+        assert_eq!(
+            level.hello_authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(level.hello_authentication_key_chain, None);
     }
 

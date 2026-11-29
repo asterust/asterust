@@ -557,6 +557,10 @@ protocols {
         assert_eq!(session.name, "10.0.0.2");
         assert_eq!(session.authentication_algorithm.as_deref(), Some("hmac-sha-1-96"));
         assert!(session.has_authentication_key);
+        assert_eq!(
+            session.authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(session.authentication_key_chain.as_deref(), Some("chain1"));
         assert_eq!(session.mtu_discovery, Some(false));
         assert_eq!(session.transport_address.as_deref(), Some("10.255.0.1"));

@@ -56,7 +56,7 @@ use multipath::parse_multipath;
 use remove_private::parse_remove_private;
 
 /// The session settings shared by the `bgp`, `group` and `neighbor` levels. Settings inherited from an outer level
-/// are not resolved. The `authentication-key` is not extracted.
+/// are not resolved. The `authentication-key` is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BgpPeerOptions {
@@ -72,6 +72,8 @@ pub struct BgpPeerOptions {
     pub authentication_algorithm: Option<String>,
     /// An `authentication-key` is configured.
     pub has_authentication_key: bool,
+    /// The `authentication-key`; `None` unless the `secrets` feature is enabled.
+    pub authentication_key: Option<crate::Secret>,
     pub authentication_key_chain: Option<String>,
     /// Seconds.
     pub hold_time: Option<String>,
@@ -120,6 +122,7 @@ pub(super) fn parse_peer_options(line: &ConfigLine) -> BgpPeerOptions {
         address_families: parse_families(line),
         authentication_algorithm: field("authentication-algorithm"),
         has_authentication_key: arg_of(line, "authentication-key").is_some(),
+        authentication_key: crate::secret_value(arg_of(line, "authentication-key")),
         authentication_key_chain: field("authentication-key-chain"),
         hold_time: field("hold-time"),
         out_delay: field("out-delay"),
@@ -215,6 +218,10 @@ protocols {
 
         assert_eq!(options.authentication_algorithm.as_deref(), Some("hmac-sha-1-96"));
         assert!(options.has_authentication_key);
+        assert_eq!(
+            options.authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(options.hold_time.as_deref(), Some("90"));
         assert_eq!(options.out_delay.as_deref(), Some("10"));
         assert_eq!(options.tcp_mss.as_deref(), Some("1400"));
