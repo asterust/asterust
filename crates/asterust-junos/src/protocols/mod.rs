@@ -8,6 +8,7 @@
 pub mod bgp;
 pub mod isis;
 pub mod ldp;
+pub mod lldp;
 pub mod mpls;
 pub mod ospf;
 pub mod pim;
@@ -30,6 +31,7 @@ pub use ldp::{
     Ldp, LdpAutoTargetedSession, LdpDualTransport, LdpGracefulRestart, LdpInterface, LdpLinkProtection,
     LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
 };
+pub use lldp::{Lldp, LldpChassisId, LldpInterface};
 pub use mpls::{Mpls, MplsAdminGroup, MplsInterface, MplsLogUpdown, MplsPathMtu};
 pub use ospf::{
     Ospf, OspfArea, OspfAreaRange, OspfAuthentication, OspfBackupSpfOptions, OspfBfd, OspfDatabaseProtection,
