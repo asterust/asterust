@@ -6,6 +6,7 @@
 //! - [`[edit protocols]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-protocols.html)
 
 pub mod bgp;
+pub mod evpn;
 pub mod isis;
 pub mod ldp;
 pub mod mpls;
@@ -21,6 +22,10 @@ pub use bgp::{
     PathSelection, PeerAutoDiscovery, PrefixLimit, RemovePrivate,
 };
 pub use bgp::{BgpSrv6, BgpSrv6Locator, BgpSrv6MicroSid};
+pub use evpn::{
+    Evpn, EvpnAssistedReplication, EvpnDuplicateMacDetection, EvpnInterface, EvpnMacLimit, EvpnMacList,
+    EvpnRemoteIpHostRoutes, EvpnVniOptions, EvpnVrfTarget,
+};
 pub use isis::{
     Isis, IsisBackupSpfOptions, IsisBfd, IsisDynamicOverload, IsisGracefulRestart, IsisInterface, IsisInterfaceLevel,
     IsisLevel, IsisOverload, IsisSourcePacketRouting, IsisSpfOptions, IsisTeFamily, IsisTopologies,
