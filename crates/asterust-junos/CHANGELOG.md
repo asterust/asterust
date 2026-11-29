@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.10](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.9...asterust-junos-v0.3.10) - 2026-11-29
+
+### Added
+
+- *(junos)* parse protocols ldp options, interfaces and sessions
+
 ## [0.3.9](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.8...asterust-junos-v0.3.9) - 2026-11-26
 
 ### Added
