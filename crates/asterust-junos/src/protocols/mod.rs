@@ -10,6 +10,7 @@ pub mod evpn;
 mod group_membership;
 pub mod igmp;
 pub mod isis;
+pub mod l2vpn;
 pub mod ldp;
 pub mod lldp;
 pub mod mld;
@@ -37,6 +38,7 @@ pub use isis::{
     IsisLevel, IsisOverload, IsisSourcePacketRouting, IsisSpfOptions, IsisTeFamily, IsisTopologies,
     IsisTrafficEngineering,
 };
+pub use l2vpn::{L2vpn, L2vpnBfd, L2vpnInterface, L2vpnOam, L2vpnOptions, L2vpnSite};
 pub use ldp::{
     Ldp, LdpAutoTargetedSession, LdpDualTransport, LdpGracefulRestart, LdpInterface, LdpLinkProtection,
     LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
