@@ -55,7 +55,7 @@ pub use lsp_path::{MplsAdminGroupConstraints, MplsLspPath};
 pub use path::{MplsPath, MplsPathHop};
 pub use path_mtu::MplsPathMtu;
 pub use static_lsp::{MplsStaticBypass, MplsStaticIngress, MplsStaticLsp, MplsStaticNodeProtection, MplsStaticTransit};
-pub use statistics::MplsStatistics;
+pub use statistics::{MplsPollingProfile, MplsStatistics};
 
 use super::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{arg_of, child_block, has_leaf, named_children, split_name, top_level};
@@ -696,5 +696,31 @@ protocols {
         assert_eq!(mpls.statistics, None);
         assert_eq!(mpls.diffserv_te, None);
         assert!(!mpls.ultimate_hop_popping);
+    }
+
+    // The MPLS `traceoptions` of the automatic bandwidth tracing sample of Basic LSP Configuration (MPLS Applications
+    // User Guide); see the README "Sources".
+    const DOC_TRACEOPTIONS: &str = r#"
+protocols {
+    mpls {
+        traceoptions {
+            file auto-band-trace size 10k files 10 world-readable;
+            flag autobw-state;
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_traceoptions() {
+        let trace = mpls(&juniper::parse_braces(DOC_TRACEOPTIONS))
+            .unwrap()
+            .traceoptions
+            .unwrap();
+        assert_eq!(trace.file.as_deref(), Some("auto-band-trace"));
+        assert_eq!(trace.size.as_deref(), Some("10k"));
+        assert_eq!(trace.files.as_deref(), Some("10"));
+        assert_eq!(trace.world_readable, Some(true));
+        assert_eq!(trace.flags[0].name, "autobw-state");
     }
 }

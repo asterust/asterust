@@ -6,6 +6,7 @@
 //! - [diffserv-te](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/diffserv-te-edit-protocols-mpls.html)
 //! - [bandwidth-model](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bandwidth-model-edit-protocols-mpls.html)
 //! - [te-class-matrix](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/te-class-matrix-edit-protocols-mpls.html)
+//! - [DiffServ-Aware Traffic Engineering Configuration](https://networkingdocs.hpe.com/documentation/us/en/software/junos/mpls/topics/topic-map/diffserv-aware-traffic-engineering-configuraion.html)
 
 use crate::{active_children, arg_of, args_of, child_block, value_after};
 use asterust::config::ConfigLine;
@@ -52,16 +53,21 @@ fn parse_traffic_class(statement: &str) -> Option<MplsTrafficClass> {
     })
 }
 
+/// `te` is the text after `te`: `0`, or `0 traffic-class ct1 priority 4` for the inline form.
 fn parse_te_class(te: &str, entry: &ConfigLine) -> MplsTeClass {
+    let (number, inline) = te.split_once(char::is_whitespace).unwrap_or((te, ""));
     let mut classes: Vec<MplsTrafficClass> = args_of(entry, "traffic-class")
         .into_iter()
         .filter_map(parse_traffic_class)
         .collect();
+    if let Some(statement) = inline.trim().strip_prefix("traffic-class") {
+        classes.extend(parse_traffic_class(statement));
+    }
     if let Some(block) = child_block(entry, "traffic-class") {
         classes.extend(active_children(block).filter_map(|c| parse_traffic_class(&c.text)));
     }
     MplsTeClass {
-        te: te.to_string(),
+        te: number.to_string(),
         priority: arg_of(entry, "priority").map(str::to_string),
         traffic_classes: classes,
     }
@@ -150,5 +156,31 @@ protocols {
         .diffserv_te
         .unwrap();
         assert_eq!(diffserv, Default::default());
+    }
+
+    // The `te-class-matrix` example of DiffServ-Aware Traffic Engineering Configuration (MPLS Applications User Guide),
+    // under `protocols mpls diffserv-te`; see the README "Sources".
+    const DOC_TE_CLASS: &str = r#"
+protocols {
+    mpls {
+        diffserv-te {
+            te-class-matrix {
+                te0 traffic-class ct1 priority 4;
+            }
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_inline_te_class() {
+        let diffserv = mpls(&juniper::parse_braces(DOC_TE_CLASS)).unwrap().diffserv_te.unwrap();
+        assert_eq!(diffserv.bandwidth_model, None);
+        assert_eq!(diffserv.te_class_matrix.len(), 1);
+        let class = &diffserv.te_class_matrix[0];
+        assert_eq!(class.te, "0");
+        assert_eq!(class.traffic_classes.len(), 1);
+        assert_eq!(class.traffic_classes[0].class_type, "ct1");
+        assert_eq!(class.traffic_classes[0].priority.as_deref(), Some("4"));
     }
 }
