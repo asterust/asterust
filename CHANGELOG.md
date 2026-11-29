@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.8](https://github.com/asterust/asterust/compare/asterust-v0.2.7...asterust-v0.2.8) - 2026-11-29
+
+### Added
+
+- *(junos)* read system and interface secrets with the secrets feature
+- *(junos)* read protocol secrets with the secrets feature
+
+### Other
+
+- Merge pull request #142 from asterust/feat/junos-secrets-protocols
+
 ## [0.2.7](https://github.com/asterust/asterust/compare/asterust-v0.2.6...asterust-v0.2.7) - 2026-11-29
 
 ### Fixed
