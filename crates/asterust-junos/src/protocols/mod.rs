@@ -7,6 +7,7 @@
 
 pub mod bgp;
 pub mod isis;
+pub mod ldp;
 pub mod mpls;
 pub mod ospf;
 pub mod rsvp;
@@ -23,6 +24,10 @@ pub use isis::{
     Isis, IsisBackupSpfOptions, IsisBfd, IsisDynamicOverload, IsisGracefulRestart, IsisInterface, IsisInterfaceLevel,
     IsisLevel, IsisOverload, IsisSourcePacketRouting, IsisSpfOptions, IsisTeFamily, IsisTopologies,
     IsisTrafficEngineering,
+};
+pub use ldp::{
+    Ldp, LdpAutoTargetedSession, LdpDualTransport, LdpGracefulRestart, LdpInterface, LdpLinkProtection,
+    LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
 };
 pub use mpls::{Mpls, MplsAdminGroup, MplsInterface, MplsLogUpdown, MplsPathMtu};
 pub use ospf::{
