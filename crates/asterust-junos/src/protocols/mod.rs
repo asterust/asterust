@@ -9,6 +9,7 @@ pub mod bgp;
 pub mod isis;
 pub mod mpls;
 pub mod ospf;
+pub mod rsvp;
 pub mod source_packet_routing;
 mod traceoptions;
 
@@ -30,5 +31,6 @@ pub use ospf::{
     OspfPostConvergenceLfa, OspfSourcePacketRouting, OspfSpfOptions, OspfStub, OspfTopology, OspfTrafficEngineering,
     OspfVirtualLink,
 };
+pub use rsvp::{Rsvp, RsvpBypass, RsvpGracefulRestart, RsvpInterface, RsvpLinkProtection, RsvpPreemption};
 pub use source_packet_routing::{PathSegmentList, SegmentHop, SegmentList, SourcePacketRouting, SourceRoutingPath};
 pub use traceoptions::{TraceFlag, Traceoptions};
