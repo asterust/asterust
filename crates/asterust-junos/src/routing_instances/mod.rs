@@ -11,10 +11,12 @@
 //! - [vrf-export](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vrf-export-edit-routing-instances-vp.html)
 
 use crate::protocols::bgp::{parse_srv6, BgpSrv6};
+use crate::protocols::l2vpn::{parse_l2vpn, L2vpn};
 use crate::{active_children, arg_of, args_of, child_block, list_values, top_level};
 use asterust::config::{Config, ConfigLine};
 
-/// A routing instance. Of the protocol configuration nested inside the instance only `bgp_srv6` is extracted.
+/// A routing instance. Of the protocol configuration nested inside the instance only `bgp_srv6` and `l2vpn` are
+/// extracted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RoutingInstance {
@@ -32,6 +34,8 @@ pub struct RoutingInstance {
     pub vrf_export_policies: Vec<String>,
     /// `protocols bgp source-packet-routing srv6`, the SRv6 service SIDs of the VRF.
     pub bgp_srv6: Option<BgpSrv6>,
+    /// `protocols l2vpn`, the Layer 2 VPN of an `instance-type l2vpn` instance.
+    pub l2vpn: Option<L2vpn>,
 }
 
 impl RoutingInstance {
@@ -89,6 +93,7 @@ fn parse_instance(line: &ConfigLine) -> RoutingInstance {
         bgp_srv6: child_block(line, "protocols")
             .and_then(|protocols| child_block(protocols, "bgp"))
             .and_then(parse_srv6),
+        l2vpn: child_block(line, "protocols").and_then(parse_l2vpn),
     }
 }
 
