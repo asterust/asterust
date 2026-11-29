@@ -8,12 +8,14 @@
 use crate::{active_children, arg_of, child_block, has_leaf, named_children};
 use asterust::config::ConfigLine;
 
-/// An `interface <name>` of a subscriber-management `redundancy` block. The `shared-key` is not
-/// extracted.
+/// An `interface <name>` of a subscriber-management `redundancy` block. The `shared-key` is read only with the
+/// `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RedundancyInterface {
     pub name: String,
+    /// `None` unless the `secrets` feature is enabled.
+    pub shared_key: Option<crate::Secret>,
     pub local_inet_address: Option<String>,
     pub local_inet6_address: Option<String>,
     pub virtual_inet_address: Option<String>,
@@ -53,6 +55,7 @@ pub(super) fn parse_subscriber_management(management: &ConfigLine) -> Subscriber
             interfaces: named_children(redundancy, "interface")
                 .map(|(name, interface)| RedundancyInterface {
                     name: name.to_string(),
+                    shared_key: crate::secret_value(arg_of(interface, "shared-key")),
                     local_inet_address: arg_of(interface, "local-inet-address").map(str::to_string),
                     local_inet6_address: arg_of(interface, "local-inet6-address").map(str::to_string),
                     virtual_inet_address: arg_of(interface, "virtual-inet-address").map(str::to_string),

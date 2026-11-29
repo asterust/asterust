@@ -18,11 +18,13 @@ pub struct OutboundSshServer {
     pub timeout: Option<String>,
 }
 
-/// An `outbound-ssh client <id>`. The `secret` is not extracted.
+/// An `outbound-ssh client <id>`. The `secret` is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct OutboundSshClient {
     pub id: String,
+    /// `None` unless the `secrets` feature is enabled.
+    pub secret: Option<crate::Secret>,
     pub device_id: Option<String>,
     pub servers: Vec<OutboundSshServer>,
     /// e.g. `"netconf"`.
@@ -35,6 +37,7 @@ pub struct OutboundSshClient {
 fn parse_outbound_client(id: &str, client: &ConfigLine) -> OutboundSshClient {
     OutboundSshClient {
         id: id.to_string(),
+        secret: crate::secret_value(arg_of(client, "secret")),
         device_id: arg_of(client, "device-id").map(str::to_string),
         servers: active_children(client)
             // Servers are the children written as a bare address; the single-word blocks are other options.
@@ -101,6 +104,10 @@ system {
 
         let mgmt = &services.outbound_ssh[0];
         assert_eq!(mgmt.id, "mgmt");
+        assert_eq!(
+            mgmt.secret.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(mgmt.device_id.as_deref(), Some("pe1"));
         assert_eq!(mgmt.reconnect_strategy.as_deref(), Some("sticky"));
         assert_eq!(mgmt.routing_instance.as_deref(), Some("mgmt_junos"));

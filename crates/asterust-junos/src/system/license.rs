@@ -6,16 +6,17 @@
 //! - [license](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/license-edit-system.html)
 
 use super::archival::redact_password;
-use crate::{active_children, arg_of, child_block, statement_words, unquote, value_after};
+use crate::{active_children, arg_of, child_block, secret_value, statement_words, unquote, value_after, Secret};
 use asterust::config::ConfigLine;
 
 /// The `autoupdate` block of `system license`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LicenseAutoupdate {
-    /// The license server URL, without any password embedded in it. The `password` option is not
-    /// extracted.
+    /// The license server URL, without any password embedded in it.
     pub url: Option<String>,
+    /// The `password` option; `None` unless the `secrets` feature is enabled.
+    pub password: Option<Secret>,
 }
 
 /// The `renew` block of `system license`.
@@ -42,6 +43,7 @@ pub(super) fn parse_license(license: &ConfigLine) -> License {
     License {
         autoupdate: statement_words(license, "autoupdate").map(|words| LicenseAutoupdate {
             url: value_after(&words, "url").map(|url| redact_password(unquote(&url))),
+            password: secret_value(value_after(&words, "password").as_deref()),
         }),
         key_count: child_block(license, "keys")
             .map(|keys| active_children(keys).filter(|k| k.arg("key").is_some()).count())
@@ -81,8 +83,16 @@ system {
     fn extracts_license_without_secrets() {
         let license = system(&juniper::parse_braces(LICENSE)).unwrap().license.unwrap();
         assert_eq!(
-            license.autoupdate.unwrap().url.as_deref(),
+            license.autoupdate.as_ref().unwrap().url.as_deref(),
             Some("https://user@ae1.juniper.net/junos/key_retrieval")
+        );
+        assert_eq!(
+            license
+                .autoupdate
+                .as_ref()
+                .and_then(|a| a.password.as_ref())
+                .map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
         );
         assert_eq!(license.key_count, 2);
         let renew = license.renew.unwrap();

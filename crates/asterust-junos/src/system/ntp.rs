@@ -21,13 +21,15 @@ pub struct NtpHost {
     pub routing_instance: Option<String>,
 }
 
-/// An `authentication-key`. The key value is not extracted.
+/// An `authentication-key`. The key value is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct NtpAuthenticationKey {
     pub number: String,
     /// `md5`, `sha1` or `sha256`.
     pub key_type: Option<String>,
+    /// `None` unless the `secrets` feature is enabled.
+    pub value: Option<crate::Secret>,
 }
 
 /// The `system ntp` configuration.
@@ -87,12 +89,18 @@ fn ntp_host(arg: &str, line: &ConfigLine) -> NtpHost {
     host
 }
 
-/// `<number> type <type> value <secret>`; the secret is dropped.
+/// `<number> type <type> value <secret>`.
 fn ntp_authentication_key(arg: &str) -> Option<NtpAuthenticationKey> {
     let mut words = arg.split_whitespace();
     let number = words.next()?.to_string();
-    let key_type = words.skip_while(|w| *w != "type").nth(1).map(str::to_string);
-    Some(NtpAuthenticationKey { number, key_type })
+    let mut rest = words.skip_while(|w| *w != "type").skip(1);
+    let key_type = rest.next().map(str::to_string);
+    let value = rest.skip_while(|w| *w != "value").nth(1);
+    Some(NtpAuthenticationKey {
+        number,
+        key_type,
+        value: crate::secret_value(value),
+    })
 }
 
 #[cfg(test)]
@@ -163,6 +171,14 @@ system {
         assert_eq!(ntp.authentication_keys[0].number, "1");
         assert_eq!(ntp.authentication_keys[0].key_type.as_deref(), Some("md5"));
         assert_eq!(ntp.authentication_keys[1].key_type.as_deref(), Some("sha256"));
+        assert_eq!(
+            ntp.authentication_keys[0].value.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
+        assert_eq!(
+            ntp.authentication_keys[1].value.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$other")
+        );
     }
 
     #[test]
