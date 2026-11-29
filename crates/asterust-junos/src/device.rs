@@ -6,6 +6,7 @@ use crate::policy_options::{policy_options, PolicyOptions};
 use crate::protocols::bgp::{bgp, Bgp};
 use crate::protocols::isis::{isis, Isis};
 use crate::protocols::ospf::{ospf, Ospf};
+use crate::protocols::ospf3::{ospf3, Ospf3};
 use crate::routing_instances::{routing_instances, RoutingInstance};
 use crate::routing_options::{routing_options, RoutingOptions};
 use crate::system::{system, System};
@@ -49,6 +50,10 @@ impl JunosDevice {
 
     pub fn ospf(&self) -> Option<Ospf> {
         ospf(&self.config)
+    }
+
+    pub fn ospf3(&self) -> Option<Ospf3> {
+        ospf3(&self.config)
     }
 
     pub fn bgp(&self) -> Option<Bgp> {
