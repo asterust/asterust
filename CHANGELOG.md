@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7](https://github.com/asterust/asterust/compare/asterust-v0.2.6...asterust-v0.2.7) - 2026-11-29
+
+### Fixed
+
+- *(config)* drop the trailing ## comment after a juniper statement
+
+### Other
+
+- Merge pull request #141 from asterust/fix/juniper-trailing-comment
+
 ## [0.2.6](https://github.com/asterust/asterust/compare/asterust-v0.2.5...asterust-v0.2.6) - 2026-11-27
 
 ### Added
