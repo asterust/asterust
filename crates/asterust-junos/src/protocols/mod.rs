@@ -6,6 +6,7 @@
 //! - [`[edit protocols]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-protocols.html)
 
 pub mod bgp;
+pub mod evpn;
 mod group_membership;
 pub mod igmp;
 pub mod isis;
@@ -25,6 +26,10 @@ pub use bgp::{
     PathSelection, PeerAutoDiscovery, PrefixLimit, RemovePrivate,
 };
 pub use bgp::{BgpSrv6, BgpSrv6Locator, BgpSrv6MicroSid};
+pub use evpn::{
+    Evpn, EvpnAssistedReplication, EvpnDuplicateMacDetection, EvpnInterface, EvpnMacLimit, EvpnMacList,
+    EvpnRemoteIpHostRoutes, EvpnVniOptions, EvpnVrfTarget,
+};
 pub use group_membership::{GroupMembership, MembershipInterface, MembershipStaticGroup, MembershipStaticSource};
 pub use igmp::{Igmp, IgmpInterface};
 pub use isis::{
