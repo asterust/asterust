@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.14](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.13...asterust-junos-v0.3.14) - 2026-11-29
+
+### Added
+
+- *(junos)* parse protocols l2vpn in routing instances
+- *(junos)* parse protocols evpn
+- *(junos)* parse protocols lldp
+- *(junos)* parse protocols igmp and mld
+
+### Other
+
+- Merge pull request #156 from asterust/feat/junos-l2vpn
+- Merge branch 'main' into feat/junos-evpn
+- Merge origin/main into feat/junos-lldp
+- Merge origin/main into feat/junos-evpn
+- Merge pull request #149 from asterust/feat/junos-igmp
+
 ## [0.3.13](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.12...asterust-junos-v0.3.13) - 2026-11-29
 
 ### Added
