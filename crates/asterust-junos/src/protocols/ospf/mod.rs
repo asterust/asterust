@@ -26,6 +26,7 @@ mod database_protection;
 mod graceful_restart;
 mod interface;
 mod overload;
+mod realm;
 mod source_packet_routing;
 mod spf_options;
 mod topology;
@@ -39,24 +40,27 @@ pub use backup_spf_options::OspfBackupSpfOptions;
 pub use database_protection::OspfDatabaseProtection;
 pub use graceful_restart::OspfGracefulRestart;
 pub use overload::OspfOverload;
+pub use realm::OspfRealm;
 pub use source_packet_routing::OspfSourcePacketRouting;
 pub use spf_options::OspfSpfOptions;
 pub use topology::OspfTopology;
 pub use traffic_engineering::OspfTrafficEngineering;
 
+use super::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{arg_of, args_of, child_block, has_leaf, list_values, named_children, top_level};
 use area::parse_area;
-use asterust::config::Config;
+use asterust::config::{Config, ConfigLine};
 use backup_spf_options::parse_backup_spf_options;
 use database_protection::parse_database_protection;
 use graceful_restart::parse_graceful_restart;
 use overload::parse_overload;
+use realm::parse_realms;
 use source_packet_routing::parse_source_packet_routing;
 use spf_options::parse_spf_options;
 use topology::parse_topology;
 use traffic_engineering::parse_traffic_engineering;
 
-/// The `protocols ospf` configuration. `ospf3` is not covered.
+/// The `protocols ospf` configuration, or the `protocols ospf3` one (see [`ospf3`](super::ospf3::ospf3)).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Ospf {
@@ -92,6 +96,9 @@ pub struct Ospf {
     /// The preference of OSPF flexible algorithm routes (25.4 and later). Its syntax is not documented; the single
     /// argument is kept as written.
     pub flex_algorithm_preference: Option<String>,
+    pub traceoptions: Option<Traceoptions>,
+    /// The `realm` entries of OSPFv3, each with its own areas; empty for OSPFv2.
+    pub realms: Vec<OspfRealm>,
 }
 
 /// Returns the `protocols ospf` block, or `None` if OSPF is not configured.
@@ -108,13 +115,17 @@ pub struct Ospf {
 /// assert!(ospf.areas[0].interfaces[0].passive);
 /// ```
 pub fn ospf(config: &Config) -> Option<Ospf> {
-    let ospf = child_block(top_level(config, "protocols")?, "ospf")?;
+    child_block(top_level(config, "protocols")?, "ospf").map(parse_ospf)
+}
+
+/// Reads an `ospf` or `ospf3` block.
+pub(crate) fn parse_ospf(ospf: &ConfigLine) -> Ospf {
     let areas = named_children(ospf, "area")
         .map(|(id, area)| parse_area(id, area))
         .collect();
     let policies =
         |keyword: &str| -> Vec<String> { args_of(ospf, keyword).into_iter().flat_map(list_values).collect() };
-    Some(Ospf {
+    Ospf {
         areas,
         disable: has_leaf(ospf, "disable"),
         reference_bandwidth: arg_of(ospf, "reference-bandwidth").map(str::to_string),
@@ -141,7 +152,9 @@ pub fn ospf(config: &Config) -> Option<Ospf> {
         domain_vpn_tag: arg_of(ospf, "domain-vpn-tag").map(str::to_string),
         route_type_community: arg_of(ospf, "route-type-community").map(str::to_string),
         flex_algorithm_preference: arg_of(ospf, "flex-algorithm-preference").map(str::to_string),
-    })
+        traceoptions: parse_traceoptions(ospf),
+        realms: parse_realms(ospf),
+    }
 }
 
 #[cfg(test)]

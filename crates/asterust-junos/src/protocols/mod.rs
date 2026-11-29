@@ -16,6 +16,7 @@ pub mod lldp;
 pub mod mld;
 pub mod mpls;
 pub mod ospf;
+pub mod ospf3;
 pub mod pim;
 pub mod rsvp;
 pub mod source_packet_routing;
@@ -49,9 +50,10 @@ pub use mpls::{Mpls, MplsAdminGroup, MplsInterface, MplsLogUpdown, MplsPathMtu};
 pub use ospf::{
     Ospf, OspfArea, OspfAreaRange, OspfAuthentication, OspfBackupSpfOptions, OspfBfd, OspfDatabaseProtection,
     OspfGracefulRestart, OspfInterface, OspfInterfaceTopology, OspfMd5Key, OspfNeighbor, OspfNssa, OspfOverload,
-    OspfPostConvergenceLfa, OspfSourcePacketRouting, OspfSpfOptions, OspfStub, OspfTopology, OspfTrafficEngineering,
-    OspfVirtualLink,
+    OspfPostConvergenceLfa, OspfRealm, OspfSourcePacketRouting, OspfSpfOptions, OspfStub, OspfTopology,
+    OspfTrafficEngineering, OspfVirtualLink,
 };
+pub use ospf3::Ospf3;
 pub use pim::{
     Pim, PimAnycast, PimAnycastRp, PimAutoRp, PimBfd, PimBidirectionalRp, PimBootstrapFamily, PimDfElection,
     PimEmbeddedRp, PimFamily, PimGracefulRestart, PimInterface, PimLimits, PimLocalRp, PimLocalRpFamily,

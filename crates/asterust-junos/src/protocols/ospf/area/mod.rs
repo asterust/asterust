@@ -7,6 +7,8 @@
 //! - [network-summary-export](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/network-summary-export-edit-protocols-ospf.html)
 //! - [network-summary-import](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/network-summary-import-edit-protocols-ospf.html)
 //! - [label-switched-path (Protocols OSPF)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/label-switched-path-edit-protocols-ospf.html)
+//! - [inter-area-prefix-export](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/inter-area-prefix-export-edit-protocols-ospf.html)
+//! - [inter-area-prefix-import](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/inter-area-prefix-import-edit-protocols-ospf.html)
 //! - [context-identifier (Protocols OSPF)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/context-identifier-edit-protocols-ospf.html)
 
 mod area_range;
@@ -28,7 +30,7 @@ use stub::parse_stub;
 use virtual_link::parse_virtual_link;
 
 /// An `area <id>` and its interfaces. A `stub` and an `nssa` are mutually exclusive on a device, but both are
-/// read if both are written. The OSPFv3-only `inter-area-prefix-export` and `-import` are not covered.
+/// read if both are written. `inter-area-prefix-export` and `-import` exist for OSPFv3 only.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct OspfArea {
@@ -43,6 +45,8 @@ pub struct OspfArea {
     /// The `label-switched-path` entries as `(name, metric)`.
     pub label_switched_paths: Vec<(String, Option<String>)>,
     pub context_identifier: Option<String>,
+    pub inter_area_prefix_export: Vec<String>,
+    pub inter_area_prefix_import: Vec<String>,
 }
 
 pub(super) fn parse_area(id: &str, area: &ConfigLine) -> OspfArea {
@@ -69,6 +73,8 @@ pub(super) fn parse_area(id: &str, area: &ConfigLine) -> OspfArea {
             })
             .collect(),
         context_identifier: arg_of(area, "context-identifier").map(str::to_string),
+        inter_area_prefix_export: policies("inter-area-prefix-export"),
+        inter_area_prefix_import: policies("inter-area-prefix-import"),
     }
 }
 
