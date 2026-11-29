@@ -2,7 +2,8 @@
 //! `protocols { mpls { ... } }`.
 //!
 //! This covers the router-wide options, the interfaces, the paths and the dynamic, static and container label-switched
-//! paths. Traffic engineering database settings and segment routing statements are not extracted yet.
+//! paths. Segment routing statements, `egress-protection`, `lsp-external-controller`, `label-range`, `oam` and
+//! `transit-lsp-association` are not extracted yet.
 //!
 //! # See also
 //!
@@ -24,9 +25,18 @@
 //! - [path (Protocols MPLS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/path-edit-protocols-mpls.html)
 //! - [static-label-switched-path](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/static-label-switched-path-edit-protocols-mpls.html)
 //! - [container-label-switched-path](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/container-label-switched-path-edit-protocols-mpls.html)
+//! - [traceoptions (Protocols MPLS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-protocols-mpls.html)
+//! - [class-of-service (Protocols MPLS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/class-of-service-edit-protocols-mpls.html)
+//! - [priority (Protocols MPLS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/priority-edit-protocols-mpls.html)
+//! - [hop-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/hop-limit-edit-protocols-mpls.html)
+//! - [preference (Protocols MPLS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/preference-edit-protocols-mpls.html)
+//! - [revert-timer](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/revert-timer-edit-protocols-mpls.html)
+//! - [ultimate-hop-popping](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ultimate-hop-popping-edit-protocols-mpls.html)
+//! - [sensor-based-stats](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/sensor-based-stats-edit-protocols-mpls.html)
 //! - [Basic MPLS Configuration](https://networkingdocs.hpe.com/documentation/us/en/software/junos/mpls/topics/topic-map/mpls-basic-configuration.html)
 
 mod container_lsp;
+mod diffserv_te;
 mod interface;
 mod label_switched_path;
 mod log_updown;
@@ -34,8 +44,10 @@ mod lsp_path;
 mod path;
 mod path_mtu;
 mod static_lsp;
+mod statistics;
 
 pub use container_lsp::MplsContainerLsp;
+pub use diffserv_te::{MplsDiffservTe, MplsTeClass, MplsTrafficClass};
 pub use interface::MplsInterface;
 pub use label_switched_path::{MplsFastReroute, MplsLabelSwitchedPath};
 pub use log_updown::MplsLogUpdown;
@@ -43,16 +55,20 @@ pub use lsp_path::{MplsAdminGroupConstraints, MplsLspPath};
 pub use path::{MplsPath, MplsPathHop};
 pub use path_mtu::MplsPathMtu;
 pub use static_lsp::{MplsStaticBypass, MplsStaticIngress, MplsStaticLsp, MplsStaticNodeProtection, MplsStaticTransit};
+pub use statistics::MplsStatistics;
 
+use super::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{arg_of, child_block, has_leaf, named_children, split_name, top_level};
 use asterust::config::{Config, ConfigLine};
 use container_lsp::parse_container_lsp;
+use diffserv_te::parse_diffserv_te;
 use interface::parse_interface;
 use label_switched_path::parse_label_switched_path;
 use log_updown::parse_log_updown;
 use path::parse_path;
 use path_mtu::parse_path_mtu;
 use static_lsp::parse_static_lsp;
+use statistics::parse_statistics;
 
 /// An `admin-groups` entry: a link color name and its bit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,8 +79,8 @@ pub struct MplsAdminGroup {
     pub value: String,
 }
 
-/// The `protocols mpls` configuration. The `traffic-engineering` database, `diffserv-te`, `statistics`, `traceoptions`,
-/// `class-of-service`, `ldp-tunneling` and segment routing statements are not extracted.
+/// The `protocols mpls` configuration. Segment routing, `egress-protection`, `lsp-external-controller`, `label-range`,
+/// `oam` and `transit-lsp-association` are not extracted.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Mpls {
@@ -98,6 +114,19 @@ pub struct Mpls {
     pub paths: Vec<MplsPath>,
     pub static_label_switched_paths: Vec<MplsStaticLsp>,
     pub container_label_switched_paths: Vec<MplsContainerLsp>,
+    pub traceoptions: Option<Traceoptions>,
+    pub statistics: Option<MplsStatistics>,
+    pub diffserv_te: Option<MplsDiffservTe>,
+    /// The default `class-of-service` value of the LSPs.
+    pub class_of_service: Option<String>,
+    /// The default `<setup> <reservation>` priority of the LSPs, as written.
+    pub priority: Option<String>,
+    pub hop_limit: Option<String>,
+    pub preference: Option<String>,
+    /// Seconds.
+    pub revert_timer: Option<String>,
+    pub ultimate_hop_popping: bool,
+    pub sensor_based_stats: bool,
 }
 
 /// Returns the `protocols mpls` block, or `None` if MPLS is not configured.
@@ -148,6 +177,16 @@ pub fn mpls(config: &Config) -> Option<Mpls> {
         container_label_switched_paths: named_children(mpls, "container-label-switched-path")
             .map(|(name, lsp)| parse_container_lsp(name, lsp))
             .collect(),
+        traceoptions: parse_traceoptions(mpls),
+        statistics: parse_statistics(mpls),
+        diffserv_te: parse_diffserv_te(mpls),
+        class_of_service: field("class-of-service"),
+        priority: field("priority"),
+        hop_limit: field("hop-limit"),
+        preference: field("preference"),
+        revert_timer: field("revert-timer"),
+        ultimate_hop_popping: has_leaf(mpls, "ultimate-hop-popping"),
+        sensor_based_stats: has_leaf(mpls, "sensor-based-stats"),
     })
 }
 
@@ -601,5 +640,61 @@ protocols {
     fn no_mpls_is_none() {
         let config = juniper::parse_braces("protocols {\n    ospf {\n        area 0.0.0.0;\n    }\n}\n");
         assert_eq!(mpls(&config), None);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    const ROUTER_WIDE: &str = r#"
+protocols {
+    mpls {
+        class-of-service 3;
+        priority 4 4;
+        hop-limit 10;
+        preference 8;
+        revert-timer 120;
+        ultimate-hop-popping;
+        sensor-based-stats;
+        traceoptions {
+            file mpls.log size 1m;
+            flag state;
+            flag all detail;
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_router_wide_lsp_defaults() {
+        let mpls = mpls(&juniper::parse_braces(ROUTER_WIDE)).unwrap();
+        assert_eq!(mpls.class_of_service.as_deref(), Some("3"));
+        assert_eq!(mpls.priority.as_deref(), Some("4 4"));
+        assert_eq!(mpls.hop_limit.as_deref(), Some("10"));
+        assert_eq!(mpls.preference.as_deref(), Some("8"));
+        assert_eq!(mpls.revert_timer.as_deref(), Some("120"));
+        assert!(mpls.ultimate_hop_popping);
+        assert!(mpls.sensor_based_stats);
+    }
+
+    #[test]
+    fn reads_the_traceoptions() {
+        let trace = mpls(&juniper::parse_braces(ROUTER_WIDE)).unwrap().traceoptions.unwrap();
+        assert_eq!(trace.file.as_deref(), Some("mpls.log"));
+        assert_eq!(trace.size.as_deref(), Some("1m"));
+        assert_eq!(trace.flags[0].name, "state");
+        assert_eq!(trace.flags[1].name, "all");
+        assert_eq!(trace.flags[1].modifiers, ["detail"]);
+    }
+
+    #[test]
+    fn router_wide_defaults_are_absent_by_default() {
+        let mpls = mpls(&juniper::parse_braces(
+            "protocols {\n    mpls {\n        no-cspf;\n    }\n}\n",
+        ))
+        .unwrap();
+        assert_eq!(mpls.class_of_service, None);
+        assert_eq!(mpls.priority, None);
+        assert_eq!(mpls.traceoptions, None);
+        assert_eq!(mpls.statistics, None);
+        assert_eq!(mpls.diffserv_te, None);
+        assert!(!mpls.ultimate_hop_popping);
     }
 }

@@ -46,7 +46,10 @@ pub use ldp::{
 };
 pub use lldp::{Lldp, LldpChassisId, LldpInterface};
 pub use mld::{Mld, MldInterface};
-pub use mpls::{Mpls, MplsAdminGroup, MplsInterface, MplsLogUpdown, MplsPathMtu};
+pub use mpls::{
+    Mpls, MplsAdminGroup, MplsDiffservTe, MplsInterface, MplsLogUpdown, MplsPathMtu, MplsStatistics, MplsTeClass,
+    MplsTrafficClass,
+};
 pub use ospf::{
     Ospf, OspfArea, OspfAreaRange, OspfAuthentication, OspfBackupSpfOptions, OspfBfd, OspfDatabaseProtection,
     OspfGracefulRestart, OspfInterface, OspfInterfaceTopology, OspfMd5Key, OspfNeighbor, OspfNssa, OspfOverload,
