@@ -10,6 +10,7 @@ pub mod isis;
 pub mod ldp;
 pub mod mpls;
 pub mod ospf;
+pub mod pim;
 pub mod rsvp;
 pub mod source_packet_routing;
 mod traceoptions;
@@ -35,6 +36,11 @@ pub use ospf::{
     OspfGracefulRestart, OspfInterface, OspfInterfaceTopology, OspfMd5Key, OspfNeighbor, OspfNssa, OspfOverload,
     OspfPostConvergenceLfa, OspfSourcePacketRouting, OspfSpfOptions, OspfStub, OspfTopology, OspfTrafficEngineering,
     OspfVirtualLink,
+};
+pub use pim::{
+    Pim, PimAnycast, PimAnycastRp, PimAutoRp, PimBfd, PimBidirectionalRp, PimBootstrapFamily, PimDfElection,
+    PimEmbeddedRp, PimFamily, PimGracefulRestart, PimInterface, PimLimits, PimLocalRp, PimLocalRpFamily,
+    PimLocalRpOptions, PimMultipleTriggeredJoins, PimRp, PimStaticRp,
 };
 pub use rsvp::{Rsvp, RsvpBypass, RsvpGracefulRestart, RsvpInterface, RsvpLinkProtection, RsvpPreemption};
 pub use source_packet_routing::{PathSegmentList, SegmentHop, SegmentList, SourcePacketRouting, SourceRoutingPath};
