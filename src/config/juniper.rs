@@ -55,12 +55,26 @@ fn parse_lines_to_hierarchy(config_text: &str) -> Vec<ConfigLine> {
 
         // Leaf statement, normally `;`-terminated; fall back to the whole
         // trimmed line if the terminator is missing rather than dropping it.
-        let text = trimmed.strip_suffix(';').unwrap_or(trimmed).trim();
+        let statement = strip_trailing_comment(trimmed);
+        let text = statement.strip_suffix(';').unwrap_or(statement).trim();
         let leaf = ConfigLine::new(text, stack.len(), line_num);
         push_line(&mut root_lines, &stack, leaf);
     }
 
     root_lines
+}
+
+/// Drops a `## ...` comment after the terminating `;`, e.g. JunOS's `## SECRET-DATA` marker.
+fn strip_trailing_comment(line: &str) -> &str {
+    let mut quoted = false;
+    for (i, ch) in line.char_indices() {
+        match ch {
+            '"' => quoted = !quoted,
+            ';' if !quoted && line[i + 1..].trim_start().starts_with('#') => return &line[..=i],
+            _ => {}
+        }
+    }
+    line
 }
 
 /// Append `line` as a child of the block addressed by `path`, or as a new
@@ -151,6 +165,23 @@ interfaces {
         let config = parse_braces("# top-level comment\nhost-name router1;");
         assert_eq!(config.blocks.len(), 1);
         assert_eq!(config.blocks[0].get_root_line().text, "host-name router1");
+    }
+
+    #[test]
+    fn drops_a_comment_after_the_terminator() {
+        let config = parse_braces(
+            "
+system {
+    authentication-key \"$9$a;b\"; ## SECRET-DATA
+    description \"x ## y\";
+    host-name r1;
+}
+",
+        );
+        let system = config.blocks[0].get_root_line();
+        assert_eq!(system.child_arg("authentication-key"), Some("\"$9$a;b\""));
+        assert_eq!(system.child_arg("description"), Some("\"x ## y\""));
+        assert_eq!(system.child_arg("host-name"), Some("r1"));
     }
 
     #[test]
