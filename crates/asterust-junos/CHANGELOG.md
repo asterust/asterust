@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.13](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.12...asterust-junos-v0.3.13) - 2026-11-29
+
+### Added
+
+- *(junos)* parse protocols pim options, interfaces and rendezvous points
+
 ## [0.3.12](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.11...asterust-junos-v0.3.12) - 2026-11-29
 
 ### Added
