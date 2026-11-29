@@ -22,7 +22,7 @@ use crate::{active_children, split_name, value_after};
 use asterust::config::ConfigLine;
 
 /// A `level <1|2>` entry directly under `isis`, written `level 2 wide-metrics-only;` or as a block. The
-/// `authentication-key` is never extracted.
+/// `authentication-key` is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct IsisLevel {
@@ -38,6 +38,8 @@ pub struct IsisLevel {
     pub authentication_type: Option<String>,
     /// An `authentication-key` is configured.
     pub has_authentication_key: bool,
+    /// The `authentication-key`; `None` unless the `secrets` feature is enabled.
+    pub authentication_key: Option<crate::Secret>,
     pub authentication_key_chain: Option<String>,
     pub no_authentication_check: bool,
     pub no_csnp_authentication: bool,
@@ -64,6 +66,7 @@ pub(super) fn parse_level(arg: &str, level: &ConfigLine) -> IsisLevel {
         max_lsp_size: value_after(&words, "max-lsp-size"),
         authentication_type: value_after(&words, "authentication-type"),
         has_authentication_key: words.contains(&"authentication-key"),
+        authentication_key: crate::secret_value(value_after(&words, "authentication-key").as_deref()),
         authentication_key_chain: value_after(&words, "authentication-key-chain"),
         no_authentication_check: words.contains(&"no-authentication-check"),
         no_csnp_authentication: words.contains(&"no-csnp-authentication"),
@@ -117,6 +120,10 @@ protocols {
         assert_eq!(level.max_lsp_size.as_deref(), Some("1492"));
         assert_eq!(level.authentication_type.as_deref(), Some("md5"));
         assert!(level.has_authentication_key);
+        assert_eq!(
+            level.authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(level.authentication_key_chain, None);
         assert!(level.no_hello_authentication);
         assert!(!level.no_csnp_authentication);

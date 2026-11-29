@@ -288,6 +288,10 @@ protocols {
         let interface = &rsvp.interfaces[0];
         assert_eq!(interface.aggregate, Some(false));
         assert!(interface.has_authentication_key);
+        assert_eq!(
+            interface.authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(interface.bandwidth.as_deref(), Some("800m"));
         assert_eq!(interface.hello_interval.as_deref(), Some("5"));
         assert_eq!(interface.reliable, Some(true));

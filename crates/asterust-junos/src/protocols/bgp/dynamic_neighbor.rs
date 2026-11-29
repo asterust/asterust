@@ -19,10 +19,12 @@ pub struct DynamicNeighbor {
     pub allow: Vec<String>,
     pub peer_limit: Option<String>,
     pub authentication_algorithm: Option<String>,
-    /// The name of the key chain; the key is not extracted.
+    /// The name of the key chain.
     pub authentication_key_chain: Option<String>,
     /// An `authentication-key` is configured.
     pub has_authentication_key: bool,
+    /// The `authentication-key`; `None` unless the `secrets` feature is enabled.
+    pub authentication_key: Option<crate::Secret>,
     pub peer_auto_discovery: Option<PeerAutoDiscovery>,
 }
 
@@ -51,6 +53,7 @@ pub(super) fn parse_dynamic_neighbor(name: &str, block: &ConfigLine) -> DynamicN
         authentication_algorithm: arg_of(block, "authentication-algorithm").map(str::to_string),
         authentication_key_chain: arg_of(block, "authentication-key-chain").map(str::to_string),
         has_authentication_key: arg_of(block, "authentication-key").is_some(),
+        authentication_key: crate::secret_value(arg_of(block, "authentication-key")),
         peer_auto_discovery: child_block(block, "peer-auto-discovery").map(parse_peer_auto_discovery),
     }
 }
@@ -109,6 +112,10 @@ protocols {
         assert_eq!(dynamic.peer_limit.as_deref(), Some("100"));
         assert_eq!(dynamic.authentication_algorithm.as_deref(), Some("md5"));
         assert!(dynamic.has_authentication_key);
+        assert_eq!(
+            dynamic.authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(dynamic.authentication_key_chain, None);
         assert_eq!(dynamic.peer_auto_discovery, None);
     }

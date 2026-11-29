@@ -10,5 +10,9 @@ repository = "https://github.com/asterust/asterust"
 [lib]
 name = "asterust_junos"
 
+[features]
+# Also read passwords, keys and shared secrets; without it those fields are `None`.
+secrets = []
+
 [dependencies]
 asterust = { path = "../..", version = "0.2.7" }

@@ -32,6 +32,9 @@ jobs:
       - name: Test
         run: cargo test --workspace --all-targets
 
+      - name: Test (secrets)
+        run: cargo test -p asterust-junos --all-targets --features secrets
+
   python:
     name: Python bindings
     runs-on: ubuntu-latest
