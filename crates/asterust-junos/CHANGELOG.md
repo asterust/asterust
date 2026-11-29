@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.15](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.14...asterust-junos-v0.3.15) - 2026-11-29
+
+### Added
+
+- *(junos)* parse protocols ospf3 with realms and inter-area prefix policies
+
 ## [0.3.14](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.13...asterust-junos-v0.3.14) - 2026-11-29
 
 ### Added
