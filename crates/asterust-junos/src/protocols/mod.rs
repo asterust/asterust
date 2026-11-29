@@ -10,6 +10,7 @@ mod group_membership;
 pub mod igmp;
 pub mod isis;
 pub mod ldp;
+pub mod lldp;
 pub mod mld;
 pub mod mpls;
 pub mod ospf;
@@ -35,6 +36,7 @@ pub use ldp::{
     Ldp, LdpAutoTargetedSession, LdpDualTransport, LdpGracefulRestart, LdpInterface, LdpLinkProtection,
     LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
 };
+pub use lldp::{Lldp, LldpChassisId, LldpInterface};
 pub use mld::{Mld, MldInterface};
 pub use mpls::{Mpls, MplsAdminGroup, MplsInterface, MplsLogUpdown, MplsPathMtu};
 pub use ospf::{
