@@ -79,6 +79,10 @@ interfaces {
         let ranges = auto.vlan_ranges.as_ref().unwrap();
         assert_eq!(ranges.access_profile.as_deref(), Some("AP"));
         assert!(ranges.has_authentication);
+        assert_eq!(
+            ranges.authentication_password.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(ranges.dynamic_profiles.len(), 2);
 
         let profile = &ranges.dynamic_profiles[0];

@@ -5,16 +5,18 @@
 //!
 //! - [archival](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/archival-edit-system.html)
 
-use crate::{arg_of, child_block, has_leaf, statements, unquote};
+use crate::{arg_of, child_block, has_leaf, secret_value, statements, unquote, value_after, Secret};
 use asterust::config::ConfigLine;
 
 /// The `configuration` block of `system archival`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ArchivalConfiguration {
-    /// Archive site URLs, with any password embedded in the URL removed. The `password` option is
-    /// not extracted.
+    /// Archive site URLs, with any password embedded in the URL removed.
     pub archive_sites: Vec<String>,
+    /// The password of each archive site, in the order of `archive_sites`: its `password` option, else the one embedded
+    /// in the URL. All `None` unless the `secrets` feature is enabled.
+    pub archive_site_passwords: Vec<Option<Secret>>,
     /// Minutes between transfers.
     pub transfer_interval: Option<String>,
     pub transfer_on_commit: bool,
@@ -30,17 +32,46 @@ pub struct Archival {
 
 pub(super) fn parse_archival(archival: &ConfigLine) -> Archival {
     Archival {
-        configuration: child_block(archival, "configuration").map(|configuration| ArchivalConfiguration {
-            archive_sites: statements(configuration, "archive-sites")
-                .into_iter()
-                .filter_map(|site| site.split_whitespace().next())
-                .map(|url| redact_password(unquote(url)))
-                .collect(),
-            transfer_interval: arg_of(configuration, "transfer-interval").map(str::to_string),
-            transfer_on_commit: has_leaf(configuration, "transfer-on-commit"),
+        configuration: child_block(archival, "configuration").map(|configuration| {
+            let sites: Vec<&str> = statements(configuration, "archive-sites");
+            ArchivalConfiguration {
+                archive_sites: sites
+                    .iter()
+                    .filter_map(|site| site.split_whitespace().next())
+                    .map(|url| redact_password(unquote(url)))
+                    .collect(),
+                archive_site_passwords: sites
+                    .iter()
+                    .filter(|site| site.split_whitespace().next().is_some())
+                    .map(|site| url_statement_secret(site))
+                    .collect(),
+                transfer_interval: arg_of(configuration, "transfer-interval").map(str::to_string),
+                transfer_on_commit: has_leaf(configuration, "transfer-on-commit"),
+            }
         }),
         routing_instance: arg_of(archival, "routing-instance").map(str::to_string),
     }
+}
+
+/// The password of a `<url> [password <secret>]` statement: the option, else the one embedded in the URL.
+pub(super) fn url_statement_secret(statement: &str) -> Option<Secret> {
+    let words: Vec<&str> = statement.split_whitespace().collect();
+    let url = unquote(words.first()?);
+    let option = value_after(&words, "password");
+    secret_value(option.as_deref().or_else(|| url_password(url)))
+}
+
+/// The password of a server written `<url> { password <secret>; }`: the option, else the one embedded in the URL.
+pub(super) fn server_secret(server: &ConfigLine) -> Option<Secret> {
+    secret_value(arg_of(server, "password")).or_else(|| url_statement_secret(&server.text))
+}
+
+/// The `password` of `scheme://user:password@host/path`.
+fn url_password(url: &str) -> Option<&str> {
+    let rest = url.split_once("://")?.1;
+    let authority = &rest[..rest.find('/').unwrap_or(rest.len())];
+    let userinfo = authority.rsplit_once('@')?.0;
+    userinfo.split_once(':').map(|(_, password)| password)
 }
 
 /// Drops the `:password` from `scheme://user:password@host/path`.
@@ -87,6 +118,35 @@ system {
         let configuration = archival.configuration.unwrap();
         assert_eq!(configuration.transfer_interval.as_deref(), Some("60"));
         assert!(configuration.transfer_on_commit);
+    }
+
+    #[test]
+    fn archive_site_passwords_prefer_the_option_over_the_url() {
+        let archival = system(&juniper::parse_braces(ARCHIVAL)).unwrap().archival.unwrap();
+        let configuration = archival.configuration.unwrap();
+        let passwords: Vec<_> = configuration
+            .archive_site_passwords
+            .iter()
+            .map(|p| p.as_ref().map(crate::Secret::expose))
+            .collect();
+        assert_eq!(
+            passwords,
+            [
+                crate::secret::expected("$9$secret"),
+                crate::secret::expected("$9$other"),
+                None
+            ]
+        );
+    }
+
+    #[test]
+    fn url_password_is_used_without_the_option() {
+        let secret = super::url_statement_secret("\"ftp://svc:hunter2@192.0.2.10/configs\"");
+        assert_eq!(
+            secret.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("hunter2")
+        );
+        assert_eq!(super::url_statement_secret("scp://backup@192.0.2.9/configs"), None);
     }
 
     #[test]

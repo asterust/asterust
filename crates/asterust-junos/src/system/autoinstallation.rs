@@ -5,8 +5,8 @@
 //!
 //! - [autoinstallation](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/autoinstallation-edit-system.html)
 
-use super::archival::redact_password;
-use crate::{active_children, child_block, has_leaf, unquote};
+use super::archival::{redact_password, server_secret};
+use crate::{active_children, child_block, has_leaf, unquote, Secret};
 use asterust::config::ConfigLine;
 
 /// An interface listed under `autoinstallation interfaces`.
@@ -23,8 +23,11 @@ pub struct AutoinstallationInterface {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Autoinstallation {
-    /// Configuration server URLs, without any password. The `password` option is not extracted.
+    /// Configuration server URLs, without any password.
     pub configuration_servers: Vec<String>,
+    /// The password of each configuration server, in the order of `configuration_servers`: its `password` option, else
+    /// the one embedded in the URL. All `None` unless the `secrets` feature is enabled.
+    pub configuration_server_passwords: Vec<Option<Secret>>,
     pub interfaces: Vec<AutoinstallationInterface>,
     /// `usb { disable; }`.
     pub usb_disabled: bool,
@@ -37,6 +40,14 @@ pub(super) fn parse_autoinstallation(autoinstallation: &ConfigLine) -> Autoinsta
                 active_children(servers)
                     .filter_map(|server| server.text.split_whitespace().next())
                     .map(|url| redact_password(unquote(url)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        configuration_server_passwords: child_block(autoinstallation, "configuration-servers")
+            .map(|servers| {
+                active_children(servers)
+                    .filter(|server| server.text.split_whitespace().next().is_some())
+                    .map(server_secret)
                     .collect()
             })
             .unwrap_or_default(),
@@ -96,6 +107,12 @@ system {
             autoinstallation.configuration_servers,
             ["tftp://192.0.2.10/config", "ftp://svc@192.0.2.11/config"]
         );
+        let passwords: Vec<_> = autoinstallation
+            .configuration_server_passwords
+            .iter()
+            .map(|p| p.as_ref().map(crate::Secret::expose))
+            .collect();
+        assert_eq!(passwords, [None, crate::secret::expected("$9$secret")]);
         assert_eq!(autoinstallation.interfaces.len(), 2);
         assert_eq!(autoinstallation.interfaces[0].name, "ge-0/0/0");
         assert!(autoinstallation.interfaces[0].bootp);

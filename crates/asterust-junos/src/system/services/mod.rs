@@ -324,6 +324,10 @@ system {
         assert_eq!(redundancy.protocols, ["vrrp"]);
         let interface = &redundancy.interfaces[0];
         assert_eq!(interface.name, "ae0.100");
+        assert_eq!(
+            interface.shared_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(interface.local_inet_address.as_deref(), Some("192.0.2.1"));
         assert_eq!(interface.local_inet6_address.as_deref(), Some("2001:db8::1"));
         assert_eq!(interface.virtual_inet_address.as_deref(), Some("192.0.2.254"));
@@ -336,10 +340,18 @@ system {
         let subscribers = system.services.unwrap().static_subscribers.unwrap();
         assert_eq!(subscribers.access_profile.as_deref(), Some("AP"));
         assert_eq!(subscribers.service_profile.as_deref(), Some("SP"));
+        assert_eq!(
+            subscribers.password.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
 
         let group = &subscribers.groups[0];
         assert_eq!(group.name, "STATIC1");
         assert_eq!(group.access_profile.as_deref(), Some("AP1"));
+        assert_eq!(
+            group.password.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$other")
+        );
         assert_eq!(group.dynamic_profiles[0].name, "PROFILE1");
         assert_eq!(group.dynamic_profiles[0].aggregate_clients.as_deref(), Some("merge"));
         assert_eq!(

@@ -133,6 +133,20 @@ system {
         assert_eq!(admin.uid.as_deref(), Some("2000"));
         assert_eq!(admin.full_name.as_deref(), Some("Network Admin"));
         assert_eq!(admin.authentication_methods, ["encrypted-password", "ssh-ed25519"]);
+        let secrets: Vec<_> = admin
+            .authentication_secrets
+            .iter()
+            .map(|s| (s.method.as_str(), s.value.expose()))
+            .collect();
+        let expected: &[_] = if cfg!(feature = "secrets") {
+            &[
+                ("encrypted-password", "$6$salt$hash"),
+                ("ssh-ed25519", "ssh-ed25519 AAAAC3Nza admin@host"),
+            ]
+        } else {
+            &[]
+        };
+        assert_eq!(secrets, expected);
 
         let monitor = &login.users[1];
         assert_eq!(monitor.class.as_deref(), Some("NOC"));

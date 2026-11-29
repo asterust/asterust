@@ -9,11 +9,13 @@ use super::servers;
 use crate::arg_of;
 use asterust::config::ConfigLine;
 
-/// A `radius-server <address>`. The `secret` is not extracted.
+/// A `radius-server <address>`. The `secret` is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RadiusServer {
     pub address: String,
+    /// `None` unless the `secrets` feature is enabled.
+    pub secret: Option<crate::Secret>,
     pub port: Option<String>,
     pub accounting_port: Option<String>,
     pub retry: Option<String>,
@@ -29,6 +31,7 @@ pub(super) fn radius_servers(parent: &ConfigLine, keyword: &str) -> Vec<RadiusSe
         .into_iter()
         .map(|(address, server)| RadiusServer {
             address: address.to_string(),
+            secret: crate::secret_value(arg_of(server, "secret")),
             port: arg_of(server, "port").map(str::to_string),
             accounting_port: arg_of(server, "accounting-port").map(str::to_string),
             retry: arg_of(server, "retry").map(str::to_string),
@@ -75,6 +78,14 @@ system {
         assert_eq!(first.timeout.as_deref(), Some("10"));
         assert_eq!(first.source_address.as_deref(), Some("192.0.2.1"));
         assert_eq!(first.routing_instance.as_deref(), Some("mgmt_junos"));
+        assert_eq!(
+            first.secret.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
+        assert_eq!(
+            system.radius_servers[1].secret.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$other")
+        );
 
         assert_eq!(system.radius_servers[1].address, "192.0.2.11");
         assert_eq!(system.radius_servers[1].port, None);

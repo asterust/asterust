@@ -9,11 +9,13 @@ use super::servers;
 use crate::{arg_of, has_leaf};
 use asterust::config::ConfigLine;
 
-/// A `tacplus-server <address>`. The `secret` is not extracted.
+/// A `tacplus-server <address>`. The `secret` is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TacplusServer {
     pub address: String,
+    /// `None` unless the `secrets` feature is enabled.
+    pub secret: Option<crate::Secret>,
     pub port: Option<String>,
     pub timeout: Option<String>,
     pub source_address: Option<String>,
@@ -26,6 +28,7 @@ pub(super) fn tacplus_servers(parent: &ConfigLine, keyword: &str) -> Vec<Tacplus
         .into_iter()
         .map(|(address, server)| TacplusServer {
             address: address.to_string(),
+            secret: crate::secret_value(arg_of(server, "secret")),
             port: arg_of(server, "port").map(str::to_string),
             timeout: arg_of(server, "timeout").map(str::to_string),
             source_address: arg_of(server, "source-address").map(str::to_string),
@@ -67,5 +70,9 @@ system {
         assert_eq!(server.source_address.as_deref(), Some("192.0.2.1"));
         assert!(server.single_connection);
         assert_eq!(server.routing_instance, None);
+        assert_eq!(
+            server.secret.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
     }
 }

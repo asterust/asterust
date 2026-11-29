@@ -22,7 +22,8 @@ pub struct AutoConfigureProfile {
     pub ranges: Option<String>,
 }
 
-/// A `vlan-ranges` or `stacked-vlan-ranges` block. The `authentication` password is not extracted.
+/// A `vlan-ranges` or `stacked-vlan-ranges` block. The `authentication` password is read only with the `secrets`
+/// feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AutoConfigureRanges {
@@ -30,6 +31,8 @@ pub struct AutoConfigureRanges {
     pub dynamic_profiles: Vec<AutoConfigureProfile>,
     /// An `authentication` block is configured.
     pub has_authentication: bool,
+    /// The `authentication { password ...; }`; `None` unless the `secrets` feature is enabled.
+    pub authentication_password: Option<crate::Secret>,
 }
 
 pub(super) fn parse_ranges(ranges: &ConfigLine) -> AutoConfigureRanges {
@@ -44,5 +47,8 @@ pub(super) fn parse_ranges(ranges: &ConfigLine) -> AutoConfigureRanges {
             })
             .collect(),
         has_authentication: child_block(ranges, "authentication").is_some(),
+        authentication_password: crate::secret_value(
+            child_block(ranges, "authentication").and_then(|auth| arg_of(auth, "password")),
+        ),
     }
 }

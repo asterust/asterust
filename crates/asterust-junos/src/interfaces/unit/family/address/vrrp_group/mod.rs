@@ -28,7 +28,7 @@ pub struct VrrpInheritFrom {
 }
 
 /// A `vrrp-group` (under `family inet`) or `vrrp-inet6-group` (under `family inet6`). The
-/// `authentication-key` is not extracted.
+/// `authentication-key` is read only with the `secrets` feature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct VrrpGroup {
@@ -50,6 +50,8 @@ pub struct VrrpGroup {
     pub authentication_type: Option<String>,
     /// An `authentication-key` is configured.
     pub has_authentication_key: bool,
+    /// The `authentication-key`; `None` unless the `secrets` feature is enabled.
+    pub authentication_key: Option<crate::Secret>,
     /// `Some(true)` for `preempt`, `Some(false)` for `no-preempt`.
     pub preempt: Option<bool>,
     /// Seconds, from `preempt { hold-time ...; }`.
@@ -85,6 +87,7 @@ fn parse_group(id: &str, group: &ConfigLine, inet6: bool) -> VrrpGroup {
         preferred: has_leaf(group, "preferred"),
         authentication_type: field("authentication-type"),
         has_authentication_key: arg_of(group, "authentication-key").is_some(),
+        authentication_key: crate::secret_value(arg_of(group, "authentication-key")),
         preempt: toggle(group, "preempt"),
         preempt_hold_time: child_block(group, "preempt")
             .and_then(|preempt| arg_of(preempt, "hold-time"))
@@ -183,6 +186,10 @@ interfaces {
         assert!(group.preferred);
         assert_eq!(group.authentication_type.as_deref(), Some("md5"));
         assert!(group.has_authentication_key);
+        assert_eq!(
+            group.authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
         assert_eq!(group.preempt, Some(true));
         assert_eq!(group.preempt_hold_time.as_deref(), Some("60"));
 

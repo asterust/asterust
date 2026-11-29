@@ -19,6 +19,7 @@
 
 mod accounting;
 mod archival;
+mod authentication_secret;
 mod autoinstallation;
 mod backup_router;
 mod commit;
@@ -45,6 +46,7 @@ mod tacplus_server;
 
 pub use accounting::{Accounting, AccountingDestination};
 pub use archival::{Archival, ArchivalConfiguration};
+pub use authentication_secret::AuthenticationSecret;
 pub use autoinstallation::{Autoinstallation, AutoinstallationInterface};
 pub use backup_router::BackupRouter;
 pub use commit::Commit;
@@ -79,6 +81,7 @@ use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values
 use accounting::parse_accounting;
 use archival::parse_archival;
 use asterust::config::{Config, ConfigLine};
+use authentication_secret::password_secrets;
 use autoinstallation::parse_autoinstallation;
 use backup_router::parse_backup_router;
 use commit::parse_commit;
@@ -147,11 +150,14 @@ pub struct System {
     pub accounting: Option<Accounting>,
     pub root_authentication: Option<RootAuthentication>,
     pub master_password: Option<MasterPassword>,
-    /// Method name of `diag-port-authentication`, e.g. `encrypted-password`; the password is not
-    /// extracted.
+    /// Method name of `diag-port-authentication`, e.g. `encrypted-password`.
     pub diag_port_authentication: Vec<String>,
-    /// Method names of `pic-console-authentication`; the password is not extracted.
+    /// The passwords of `diag-port-authentication`; empty unless the `secrets` feature is enabled.
+    pub diag_port_authentication_secrets: Vec<AuthenticationSecret>,
+    /// Method names of `pic-console-authentication`.
     pub pic_console_authentication: Vec<String>,
+    /// The passwords of `pic-console-authentication`; empty unless the `secrets` feature is enabled.
+    pub pic_console_authentication_secrets: Vec<AuthenticationSecret>,
     pub license: Option<License>,
     pub name_servers: Vec<NameServer>,
     pub ntp: Option<Ntp>,
@@ -221,7 +227,9 @@ pub fn system(config: &Config) -> Option<System> {
         root_authentication: root_authentication(system),
         master_password: child_block(system, "master-password").map(parse_master_password),
         diag_port_authentication: password_methods(system, "diag-port-authentication"),
+        diag_port_authentication_secrets: password_secrets(system, "diag-port-authentication"),
         pic_console_authentication: password_methods(system, "pic-console-authentication"),
+        pic_console_authentication_secrets: password_secrets(system, "pic-console-authentication"),
         license: child_block(system, "license").map(parse_license),
         name_servers: name_servers(system),
         ntp: child_block(system, "ntp").map(parse_ntp),
@@ -382,6 +390,16 @@ system {
         .unwrap();
         assert_eq!(system.diag_port_authentication, ["encrypted-password"]);
         assert_eq!(system.pic_console_authentication, ["encrypted-password"]);
+        let values = |secrets: &[crate::system::AuthenticationSecret]| -> Vec<String> {
+            secrets.iter().map(|s| s.value.expose().to_string()).collect()
+        };
+        let (diag, pic) = if cfg!(feature = "secrets") {
+            (vec!["$6$salt$hash".to_string()], vec!["$6$salt$other".to_string()])
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        assert_eq!(values(&system.diag_port_authentication_secrets), diag);
+        assert_eq!(values(&system.pic_console_authentication_secrets), pic);
     }
 
     #[test]
