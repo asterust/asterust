@@ -42,7 +42,7 @@ live state; it is for reading and analysing configuration text.
 | `asterust` (root) | Config tree and the `cisco` / `juniper` parsers | `cargo add asterust` |
 | [`asterust-iosxr`](crates/asterust-iosxr) | IOS XR views: interface, OSPF, BGP, IS-IS, VRF | `cargo add asterust-iosxr` |
 | [`asterust-iosxe`](crates/asterust-iosxe) | IOS XE views: interface, OSPF, BGP, IS-IS, VRF | `cargo add asterust-iosxe` |
-| [`asterust-junos`](crates/asterust-junos) | JunOS views: interfaces, OSPF, BGP, IS-IS, routing instances | `cargo add asterust-junos` |
+| [`asterust-junos`](crates/asterust-junos) | JunOS views: interfaces, protocols, routing instances and options, policy options, firewall, class of service, system, services | `cargo add asterust-junos` |
 | [`asterust-py`](crates/asterust-py) | PyO3 bindings, published to PyPI as `asterust` | `pip install asterust` |
 
 Rust users depend only on the platform they need. The Python wheel bundles all platforms; import only the
