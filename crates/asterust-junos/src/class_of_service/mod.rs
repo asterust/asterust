@@ -4,16 +4,19 @@
 //! This reads the definitions (classifiers, code-point aliases, forwarding classes, rewrite rules, schedulers,
 //! scheduler maps, drop profiles and traffic-control profiles), their application to `interfaces`,
 //! `interface-set` and `routing-instances`, and the forwarding policy, virtual channels, host-outbound-traffic,
-//! fragmentation maps, restricted queues, forwarding class sets, loss-priority maps and system defaults. The QFX
-//! buffer and congestion-notification statements, `adaptive-shapers` and the other platform statements are not
-//! extracted.
+//! fragmentation maps, restricted queues, forwarding class sets, loss-priority maps and system defaults, and the
+//! platform statements (shared buffers, congestion notification, adaptive shapers, adjustment control profiles,
+//! application traffic control, `options`, `fabric` and `multi-destination`).
 //!
 //! # See also
 //!
 //! - [`[edit class-of-service]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-class-of-service.html)
 
+mod application_traffic_control;
+mod buffer;
 mod classifier;
 mod code_point_alias;
+mod congestion_notification;
 mod drop_profile;
 mod forwarding_class;
 mod forwarding_class_set;
@@ -22,6 +25,7 @@ mod fragmentation_map;
 mod host_outbound_traffic;
 mod interface;
 mod loss_priority_map;
+mod platform;
 mod rewrite_rule;
 mod routing_instance;
 mod scheduler;
@@ -29,8 +33,18 @@ mod scheduler_map;
 mod traffic_control_profile;
 mod virtual_channel;
 
+pub use application_traffic_control::{
+    AppQosRule, AppQosRuleSet, ApplicationTrafficControl, RateLimiter, RuleRateLimit,
+};
+pub use buffer::{
+    BufferPartition, DynamicThresholdProfile, PriorityGroupThreshold, SharedBuffer, SharedBufferDirection,
+};
 pub use classifier::{Classifier, ClassifierClass, ClassifierEntry};
 pub use code_point_alias::CodePointAlias;
+pub use congestion_notification::{
+    CongestionNotificationProfile, DropCongestionNotification, MplsEcnEntry, NotificationInput, NotificationOutput,
+    PfcWatchdog,
+};
 pub use drop_profile::{DropPoint, DropProfile, DropProfileInterpolation};
 pub use forwarding_class::ForwardingClass;
 pub use forwarding_class_set::{ForwardingClassSet, RestrictedQueue};
@@ -39,6 +53,9 @@ pub use fragmentation_map::{FragmentationClass, FragmentationMap};
 pub use host_outbound_traffic::HostOutboundTraffic;
 pub use interface::{AppliedMapping, AppliedProfile, CosBinding, CosInterface, CosInterfaceSet, CosSettings, CosUnit};
 pub use loss_priority_map::LossPriorityMap;
+pub use platform::{
+    AdaptiveShaper, AdaptiveShaperTrigger, AdjustmentApplication, AdjustmentControlProfile, CosOptions, FabricScheduler,
+};
 pub use rewrite_rule::{RewriteClass, RewriteEntry, RewriteRule};
 pub use routing_instance::{CosRoutingInstance, SystemDefaults};
 pub use scheduler::{DropProfileMap, Scheduler, SchedulerRate};
@@ -48,9 +65,14 @@ pub use virtual_channel::{VirtualChannel, VirtualChannelGroup};
 
 use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{active_children, has_leaf, list_values, split_keyword, top_level, unquote};
+use application_traffic_control::parse_application_traffic_control;
 use asterust::config::{Config, ConfigLine};
+use buffer::{parse_dynamic_threshold_profiles, parse_shared_buffer};
 use classifier::parse_classifiers;
 use code_point_alias::parse_code_point_aliases;
+use congestion_notification::{
+    parse_congestion_notification_profiles, parse_drop_congestion_notification, parse_mpls_ecn_map,
+};
 use drop_profile::parse_drop_profiles;
 use forwarding_class::parse_forwarding_classes;
 use forwarding_class_set::{parse_forwarding_class_sets, parse_restricted_queues};
@@ -59,6 +81,9 @@ use fragmentation_map::parse_fragmentation_maps;
 use host_outbound_traffic::parse_host_outbound_traffic;
 use interface::parse_interfaces;
 use loss_priority_map::parse_loss_priority_maps;
+use platform::{
+    parse_adaptive_shapers, parse_adjustment_control_profiles, parse_fabric, parse_multi_destination, parse_options,
+};
 use rewrite_rule::parse_rewrite_rules;
 use routing_instance::{parse_routing_instances, parse_system_defaults};
 use scheduler::parse_schedulers;
@@ -94,6 +119,19 @@ pub struct ClassOfService {
     pub traceoptions: Option<Traceoptions>,
     pub tri_color: bool,
     pub copy_plp_all: bool,
+    pub shared_buffer: Option<SharedBuffer>,
+    pub dynamic_threshold_profiles: Vec<DynamicThresholdProfile>,
+    pub congestion_notification_profiles: Vec<CongestionNotificationProfile>,
+    pub drop_congestion_notification: Option<DropCongestionNotification>,
+    pub mpls_ecn_map: Vec<MplsEcnEntry>,
+    pub options: Option<CosOptions>,
+    /// The `classifiers` of `multi-destination`.
+    pub multi_destination_classifiers: Vec<AppliedMapping>,
+    /// The `fabric scheduler-map` entries.
+    pub fabric: Vec<FabricScheduler>,
+    pub adaptive_shapers: Vec<AdaptiveShaper>,
+    pub adjustment_control_profiles: Vec<AdjustmentControlProfile>,
+    pub application_traffic_control: Option<ApplicationTrafficControl>,
 }
 
 /// Words of `line` after its first `skip` words, then those of its children, without list brackets.
@@ -164,6 +202,17 @@ pub fn class_of_service(config: &Config) -> Option<ClassOfService> {
         traceoptions: parse_traceoptions(cos),
         tri_color: has_leaf(cos, "tri-color"),
         copy_plp_all: has_leaf(cos, "copy-plp-all"),
+        shared_buffer: parse_shared_buffer(cos),
+        dynamic_threshold_profiles: parse_dynamic_threshold_profiles(cos),
+        congestion_notification_profiles: parse_congestion_notification_profiles(cos),
+        drop_congestion_notification: parse_drop_congestion_notification(cos),
+        mpls_ecn_map: parse_mpls_ecn_map(cos),
+        options: parse_options(cos),
+        multi_destination_classifiers: parse_multi_destination(cos),
+        fabric: parse_fabric(cos),
+        adaptive_shapers: parse_adaptive_shapers(cos),
+        adjustment_control_profiles: parse_adjustment_control_profiles(cos),
+        application_traffic_control: parse_application_traffic_control(cos),
     })
 }
 

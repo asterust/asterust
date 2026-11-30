@@ -12,6 +12,7 @@
 //! - [Example: Controlling Remaining Traffic](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cos-security-devices/topics/example/cos-control-remaining-traffic-security-configuring.html)
 //! - [Example: Configuring a Four-Level Scheduler Hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cos-security-devices/topics/example/cos-hierarchical-scheduler-security-configuring.html)
 
+use super::platform::parse_multi_destination;
 use super::scheduler::{rate_of, SchedulerRate};
 use super::words;
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, value_after};
@@ -66,6 +67,8 @@ pub struct CosSettings {
     pub congestion_notification_profile: Option<String>,
     pub dedicated_buffer_profile: Option<String>,
     pub virtual_channel_group: Option<String>,
+    /// The `classifiers` of `multi-destination`.
+    pub multi_destination_classifiers: Vec<AppliedMapping>,
 }
 
 /// A `unit <number>` of a class-of-service interface.
@@ -158,6 +161,7 @@ fn parse_settings(line: &ConfigLine) -> CosSettings {
         congestion_notification_profile: field("congestion-notification-profile"),
         dedicated_buffer_profile: field("dedicated-buffer-profile"),
         virtual_channel_group: field("virtual-channel-group"),
+        multi_destination_classifiers: parse_multi_destination(line),
     }
 }
 
