@@ -2,9 +2,11 @@
 //! `class-of-service { ... }`.
 //!
 //! This reads the definitions (classifiers, code-point aliases, forwarding classes, rewrite rules, schedulers,
-//! scheduler maps, drop profiles and traffic-control profiles) and their application to `interfaces` and
-//! `interface-set`. The other statements (`routing-instances`, `host-outbound-traffic`, `forwarding-policy`,
-//! `virtual-channels`, ...) are not extracted.
+//! scheduler maps, drop profiles and traffic-control profiles), their application to `interfaces`,
+//! `interface-set` and `routing-instances`, and the forwarding policy, virtual channels, host-outbound-traffic,
+//! fragmentation maps, restricted queues, forwarding class sets, loss-priority maps and system defaults. The QFX
+//! buffer and congestion-notification statements, `adaptive-shapers` and the other platform statements are not
+//! extracted.
 //!
 //! # See also
 //!
@@ -14,33 +16,55 @@ mod classifier;
 mod code_point_alias;
 mod drop_profile;
 mod forwarding_class;
+mod forwarding_class_set;
+mod forwarding_policy;
+mod fragmentation_map;
+mod host_outbound_traffic;
 mod interface;
+mod loss_priority_map;
 mod rewrite_rule;
+mod routing_instance;
 mod scheduler;
 mod scheduler_map;
 mod traffic_control_profile;
+mod virtual_channel;
 
 pub use classifier::{Classifier, ClassifierClass, ClassifierEntry};
 pub use code_point_alias::CodePointAlias;
 pub use drop_profile::{DropPoint, DropProfile, DropProfileInterpolation};
 pub use forwarding_class::ForwardingClass;
+pub use forwarding_class_set::{ForwardingClassSet, RestrictedQueue};
+pub use forwarding_policy::{ForwardingPolicy, ForwardingPolicyClass, NextHopMap, NextHopMapClass};
+pub use fragmentation_map::{FragmentationClass, FragmentationMap};
+pub use host_outbound_traffic::HostOutboundTraffic;
 pub use interface::{AppliedMapping, AppliedProfile, CosBinding, CosInterface, CosInterfaceSet, CosSettings, CosUnit};
+pub use loss_priority_map::LossPriorityMap;
 pub use rewrite_rule::{RewriteClass, RewriteEntry, RewriteRule};
+pub use routing_instance::{CosRoutingInstance, SystemDefaults};
 pub use scheduler::{DropProfileMap, Scheduler, SchedulerRate};
 pub use scheduler_map::{SchedulerMap, SchedulerMapEntry};
 pub use traffic_control_profile::{OverheadAccounting, ProfileRate, TrafficControlProfile};
+pub use virtual_channel::{VirtualChannel, VirtualChannelGroup};
 
-use crate::{active_children, list_values, split_keyword, top_level, unquote};
+use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
+use crate::{active_children, has_leaf, list_values, split_keyword, top_level, unquote};
 use asterust::config::{Config, ConfigLine};
 use classifier::parse_classifiers;
 use code_point_alias::parse_code_point_aliases;
 use drop_profile::parse_drop_profiles;
 use forwarding_class::parse_forwarding_classes;
+use forwarding_class_set::{parse_forwarding_class_sets, parse_restricted_queues};
+use forwarding_policy::parse_forwarding_policy;
+use fragmentation_map::parse_fragmentation_maps;
+use host_outbound_traffic::parse_host_outbound_traffic;
 use interface::parse_interfaces;
+use loss_priority_map::parse_loss_priority_maps;
 use rewrite_rule::parse_rewrite_rules;
+use routing_instance::{parse_routing_instances, parse_system_defaults};
 use scheduler::parse_schedulers;
 use scheduler_map::parse_scheduler_maps;
 use traffic_control_profile::parse_traffic_control_profiles;
+use virtual_channel::{parse_virtual_channel_groups, parse_virtual_channels};
 
 /// The `class-of-service` configuration.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -56,6 +80,20 @@ pub struct ClassOfService {
     pub traffic_control_profiles: Vec<TrafficControlProfile>,
     pub interfaces: Vec<CosInterface>,
     pub interface_sets: Vec<CosInterfaceSet>,
+    pub routing_instances: Vec<CosRoutingInstance>,
+    pub virtual_channels: Vec<String>,
+    pub virtual_channel_groups: Vec<VirtualChannelGroup>,
+    pub forwarding_policy: Option<ForwardingPolicy>,
+    pub forwarding_class_sets: Vec<ForwardingClassSet>,
+    pub restricted_queues: Vec<RestrictedQueue>,
+    pub fragmentation_maps: Vec<FragmentationMap>,
+    pub loss_priority_maps: Vec<LossPriorityMap>,
+    pub loss_priority_rewrites: Vec<LossPriorityMap>,
+    pub host_outbound_traffic: Option<HostOutboundTraffic>,
+    pub system_defaults: Option<SystemDefaults>,
+    pub traceoptions: Option<Traceoptions>,
+    pub tri_color: bool,
+    pub copy_plp_all: bool,
 }
 
 /// Words of `line` after its first `skip` words, then those of its children, without list brackets.
@@ -112,6 +150,20 @@ pub fn class_of_service(config: &Config) -> Option<ClassOfService> {
         traffic_control_profiles: parse_traffic_control_profiles(cos),
         interfaces,
         interface_sets,
+        routing_instances: parse_routing_instances(cos),
+        virtual_channels: parse_virtual_channels(cos),
+        virtual_channel_groups: parse_virtual_channel_groups(cos),
+        forwarding_policy: parse_forwarding_policy(cos),
+        forwarding_class_sets: parse_forwarding_class_sets(cos),
+        restricted_queues: parse_restricted_queues(cos),
+        fragmentation_maps: parse_fragmentation_maps(cos),
+        loss_priority_maps: parse_loss_priority_maps(cos, "loss-priority-maps"),
+        loss_priority_rewrites: parse_loss_priority_maps(cos, "loss-priority-rewrites"),
+        host_outbound_traffic: parse_host_outbound_traffic(cos),
+        system_defaults: parse_system_defaults(cos),
+        traceoptions: parse_traceoptions(cos),
+        tri_color: has_leaf(cos, "tri-color"),
+        copy_plp_all: has_leaf(cos, "copy-plp-all"),
     })
 }
 
@@ -124,6 +176,21 @@ mod tests {
     fn a_bare_class_of_service_block_has_nothing_set() {
         let config = juniper::parse_braces("class-of-service;\n");
         assert_eq!(class_of_service(&config), Some(ClassOfService::default()));
+    }
+
+    // Not from documentation: written from the CLI Reference. See the README "Sources".
+    #[test]
+    fn reads_the_global_flags_and_traceoptions() {
+        let config = juniper::parse_braces(
+            "class-of-service {\n    tri-color;\n    copy-plp-all;\n    traceoptions {\n        file cos.log size 1m;\n        flag all;\n    }\n}\n",
+        );
+        let cos = class_of_service(&config).unwrap();
+        assert!(cos.tri_color && cos.copy_plp_all);
+        let trace = cos.traceoptions.unwrap();
+        assert_eq!(trace.file.as_deref(), Some("cos.log"));
+        assert_eq!(trace.flags[0].name, "all");
+        let bare = class_of_service(&juniper::parse_braces("class-of-service;\n")).unwrap();
+        assert!(!bare.tri_color && !bare.copy_plp_all && bare.traceoptions.is_none());
     }
 
     #[test]
