@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.9](https://github.com/asterust/asterust/compare/asterust-v0.2.8...asterust-v0.2.9) - 2026-11-30
+
+### Other
+
+- *(junos)* update the crate description
+- Merge pull request #205 from asterust/docs/readme-junos-row
+- Merge pull request #204 from asterust/docs/readme-why
+- update the asterust-junos row of the package table
+- explain why asterust reads the configuration as written
+
 ## [0.2.8](https://github.com/asterust/asterust/compare/asterust-v0.2.7...asterust-v0.2.8) - 2026-11-29
 
 ### Added
