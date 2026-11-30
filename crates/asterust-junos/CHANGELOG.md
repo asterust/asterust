@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.1...asterust-junos-v0.4.2) - 2026-11-30
+
+### Added
+
+- *(junos)* read dedicated buffers and ground the QFX class-of-service tests in the guide
+- *(junos)* parse the platform class-of-service statements
+- *(junos)* parse the remaining common class-of-service statements
+
+### Other
+
+- *(junos)* ground the congestion notification output queues in the QFX guide
+- Merge main into feat/junos-class-of-service-platform
+- Merge pull request #186 from asterust/feat/junos-class-of-service-remaining
+
 ## [0.4.1](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.0...asterust-junos-v0.4.1) - 2026-11-30
 
 ### Added
