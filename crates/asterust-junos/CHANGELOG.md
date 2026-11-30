@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.0...asterust-junos-v0.4.1) - 2026-11-30
+
+### Added
+
+- *(junos)* parse class-of-service interfaces, interface sets and traffic-control profiles
+- *(junos)* add class_of_service to JunosDevice
+
+### Other
+
+- Merge pull request #183 from asterust/feat/junos-device-class-of-service
+
 ## [0.4.0](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.17...asterust-junos-v0.4.0) - 2026-11-30
 
 ### Added
