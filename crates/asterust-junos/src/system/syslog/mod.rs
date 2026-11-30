@@ -5,6 +5,8 @@
 //!
 //! - [syslog (System)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/syslog-edit-system.html)
 //! - [console (System Logging)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/console-edit-system-syslog.html)
+//! - [routing-instance (Syslog)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/routing-instance-edit-system-syslog.html)
+//! - [server (syslog)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/server-edit-system-syslog.html)
 
 mod archive;
 mod file;
@@ -47,6 +49,11 @@ pub struct Syslog {
     pub archive: Option<SyslogArchive>,
     pub allow_duplicates: bool,
     pub log_rotate_frequency: Option<String>,
+    /// From `console { application-status (any | error); }`.
+    pub console_application_status: Option<String>,
+    pub routing_instance: Option<String>,
+    /// The routing instances (or `all` or `default`) disabled in `server { routing-instances ... { disable; } }`.
+    pub server_disabled_routing_instances: Vec<String>,
 }
 
 /// Children written `<facility> <severity>`, which tells them apart from options such as `port
@@ -67,7 +74,7 @@ fn syslog_rules(destination: &ConfigLine) -> Vec<SyslogRule> {
     active_children(destination)
         .filter_map(|c| {
             let (facility, severity) = c.text.split_once(' ')?;
-            SEVERITIES.contains(&severity).then(|| SyslogRule {
+            (facility != "application-status" && SEVERITIES.contains(&severity)).then(|| SyslogRule {
                 facility: facility.to_string(),
                 severity: severity.to_string(),
             })
@@ -88,6 +95,18 @@ pub(super) fn parse_syslog(syslog: &ConfigLine) -> Syslog {
         archive: parse_archive(syslog),
         allow_duplicates: has_leaf(syslog, "allow-duplicates"),
         log_rotate_frequency: arg_of(syslog, "log-rotate-frequency").map(str::to_string),
+        console_application_status: child_block(syslog, "console")
+            .and_then(|console| arg_of(console, "application-status"))
+            .map(str::to_string),
+        routing_instance: arg_of(syslog, "routing-instance").map(str::to_string),
+        server_disabled_routing_instances: child_block(syslog, "server")
+            .map(|server| {
+                named_children(server, "routing-instances")
+                    .filter(|(_, instance)| has_leaf(instance, "disable"))
+                    .map(|(name, _)| name.to_string())
+                    .collect()
+            })
+            .unwrap_or_default(),
     }
 }
 
@@ -235,6 +254,37 @@ system {
         assert_eq!(plain.match_regex, None);
 
         assert_eq!(syslog.users[0].match_regex.as_deref(), Some("commit"));
+    }
+
+    #[test]
+    fn extracts_console_application_status_and_server_settings() {
+        let syslog = system(&juniper::parse_braces(
+            r#"
+system {
+    syslog {
+        routing-instance mgmt_junos;
+        console {
+            any critical;
+            application-status error;
+        }
+        server {
+            routing-instances all {
+                disable;
+            }
+            routing-instances blue;
+        }
+    }
+}
+"#,
+        ))
+        .unwrap()
+        .syslog
+        .unwrap();
+        assert_eq!(syslog.routing_instance.as_deref(), Some("mgmt_junos"));
+        assert_eq!(syslog.console_application_status.as_deref(), Some("error"));
+        // `application-status` is not a facility.
+        assert_eq!(syslog.console.len(), 1);
+        assert_eq!(syslog.server_disabled_routing_instances, ["all"]);
     }
 
     #[test]

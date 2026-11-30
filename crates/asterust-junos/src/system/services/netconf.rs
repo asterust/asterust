@@ -12,6 +12,8 @@
 //! - [default-client-identity (NETCONF TLS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/default-client-identity-edit-system-services-netconf-tls.html)
 //! - [yang-compliant (NETCONF)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/yang-compliant-edit-system-services-netconf.html)
 //! - [yang-modules (NETCONF)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/yang-modules-edit-system-services-netconf.html)
+//! - [notification (NETCONF)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/notification-edit-system-services-netconf.html)
+//! - [traceoptions (NETCONF and Junos XML Protocol)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-system-services-netconf.html)
 
 use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{arg_of, child_block, has_leaf, named_children};
@@ -94,6 +96,9 @@ pub struct Netconf {
     pub tls: Option<NetconfTls>,
     pub yang_compliant: bool,
     pub yang_modules: Option<NetconfYangModules>,
+    /// `notification { interleave; }`.
+    pub notification_interleave: bool,
+    pub traceoptions: Option<Traceoptions>,
 }
 
 pub(super) fn parse_netconf(netconf: &ConfigLine) -> Netconf {
@@ -146,6 +151,9 @@ pub(super) fn parse_netconf(netconf: &ConfigLine) -> Netconf {
             emit_extensions: has_leaf(modules, "emit-extensions"),
             emit_family_ns_and_module_name: has_leaf(modules, "emit-family-ns-and-module-name"),
         }),
+        notification_interleave: child_block(netconf, "notification")
+            .is_some_and(|notification| has_leaf(notification, "interleave")),
+        traceoptions: parse_traceoptions(netconf),
     }
 }
 
@@ -201,6 +209,20 @@ system {
         assert!(modules.emit_extensions);
         assert!(!modules.emit_anyxml_in_rpc_output);
         assert!(!modules.emit_family_ns_and_module_name);
+    }
+
+    #[test]
+    fn extracts_notification_and_traceoptions() {
+        let netconf = system(&juniper::parse_braces(
+            "system {\n    services {\n        netconf {\n            notification {\n                interleave;\n            }\n            traceoptions {\n                file netconf.log;\n                flag incoming-xml;\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .services
+        .unwrap()
+        .netconf
+        .unwrap();
+        assert!(netconf.notification_interleave);
+        assert_eq!(netconf.traceoptions.unwrap().flags[0].name, "incoming-xml");
     }
 
     #[test]

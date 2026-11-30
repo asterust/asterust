@@ -5,8 +5,9 @@
 //!
 //! - [ssh (System Services)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ssh-edit-system.html)
 //! - [moduli](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/moduli-edit-system-services-ssh.html)
+//! - [hostkey-algorithm-list](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/system-edit-ssh-hostkey-algorithm-list.html)
 
-use crate::{arg_of, args_of, child_block, has_leaf, list_values};
+use crate::{arg_of, args_of, child_block, has_leaf, list_values, statements};
 use asterust::config::ConfigLine;
 
 /// The `moduli` block: how Diffie-Hellman prime moduli are generated for group exchange.
@@ -47,6 +48,10 @@ pub struct SshService {
     pub no_password_authentication: bool,
     pub no_passwords: bool,
     pub no_public_keys: bool,
+    /// The `hostkey-algorithm` statements, e.g. `ssh-ed25519`.
+    pub hostkey_algorithms: Vec<String>,
+    /// The algorithms of `hostkey-algorithm-list { ... }`, e.g. `ed25519` or `rsa-sha2-512`.
+    pub hostkey_algorithm_list: Vec<String>,
     pub moduli: Option<SshModuli>,
 }
 
@@ -73,6 +78,11 @@ pub(super) fn parse_ssh(ssh: &ConfigLine) -> SshService {
         no_password_authentication: has_leaf(ssh, "no-password-authentication"),
         no_passwords: has_leaf(ssh, "no-passwords"),
         no_public_keys: has_leaf(ssh, "no-public-keys"),
+        hostkey_algorithms: list("hostkey-algorithm"),
+        hostkey_algorithm_list: statements(ssh, "hostkey-algorithm-list")
+            .into_iter()
+            .flat_map(list_values)
+            .collect(),
         moduli: child_block(ssh, "moduli").map(|moduli| SshModuli {
             modulus_type: arg_of(moduli, "type").map(str::to_string),
             refresh: arg_of(moduli, "refresh").map(str::to_string),
@@ -126,6 +136,21 @@ system {
         assert!(ssh.no_password_authentication);
         assert!(ssh.no_public_keys);
         assert!(!ssh.no_passwords);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax page. See the README "Sources".
+    #[test]
+    fn extracts_ssh_hostkey_algorithms() {
+        let ssh = system(&juniper::parse_braces(
+            "system {\n    services {\n        ssh {\n            hostkey-algorithm ssh-ed25519;\n            hostkey-algorithm-list {\n                ed25519;\n                rsa-sha2-512;\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .services
+        .unwrap()
+        .ssh
+        .unwrap();
+        assert_eq!(ssh.hostkey_algorithms, ["ssh-ed25519"]);
+        assert_eq!(ssh.hostkey_algorithm_list, ["ed25519", "rsa-sha2-512"]);
     }
 
     // Not from documentation: written from the CLI Reference syntax page. See the README "Sources".
