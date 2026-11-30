@@ -238,6 +238,34 @@ system {
     }
 
     #[test]
+    fn extracts_match_strings_and_transport() {
+        let syslog = system(&juniper::parse_braces(
+            r#"
+system {
+    syslog {
+        host 192.0.2.5 {
+            any notice;
+            transport tls;
+            match-strings [ UI_COMMIT SNMP_TRAP ];
+        }
+        file messages {
+            any notice;
+            match-strings LINK_DOWN;
+        }
+    }
+}
+"#,
+        ))
+        .unwrap()
+        .syslog
+        .unwrap();
+        assert_eq!(syslog.hosts[0].transport.as_deref(), Some("tls"));
+        assert_eq!(syslog.hosts[0].match_strings, ["UI_COMMIT", "SNMP_TRAP"]);
+        assert_eq!(syslog.files[0].match_strings, ["LINK_DOWN"]);
+        assert_eq!(syslog.files[0].match_regex, None);
+    }
+
+    #[test]
     fn syslog_destination_options_default_to_off() {
         let syslog = system(&juniper::parse_braces(
             "system {\n    syslog {\n        host 192.0.2.5 {\n            any notice;\n        }\n    }\n}\n",
