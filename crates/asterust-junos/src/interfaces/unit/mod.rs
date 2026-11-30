@@ -13,13 +13,14 @@ mod vlan_map;
 mod vlan_tags;
 
 pub use family::{
-    AddressArp, BandwidthThreshold, FamilyFilter, FamilyPolicer, FamilySampling, RpfCheck, TrackedInterface,
-    TrackedRoute, UnitAddress, UnitFamily, VrrpGroup, VrrpInheritFrom, VrrpTrack,
+    AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, RpfCheck,
+    TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 pub use tunnel::UnitTunnel;
 pub use vlan_map::VlanMap;
 pub use vlan_tags::VlanTags;
 
+use super::esi::{parse_esi, Esi};
 use crate::{arg_of, args_of, named_children};
 use asterust::config::ConfigLine;
 use family::parse_family;
@@ -41,6 +42,7 @@ pub struct InterfaceUnit {
     pub vlan_id_range: Option<String>,
     pub vlan_tags: Option<VlanTags>,
     pub tunnel: Option<UnitTunnel>,
+    pub esi: Option<Esi>,
     pub input_vlan_map: Option<VlanMap>,
     pub output_vlan_map: Option<VlanMap>,
     /// Logical encapsulation, e.g. `"vlan-bridge"` or `"vlan-ccc"`.
@@ -72,6 +74,7 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
         vlan_id_range: arg_of(unit, "vlan-id-range").map(str::to_string),
         vlan_tags: parse_vlan_tags(unit),
         tunnel: parse_tunnel(unit),
+        esi: parse_esi(unit),
         input_vlan_map: parse_vlan_map(unit, "input-vlan-map"),
         output_vlan_map: parse_vlan_map(unit, "output-vlan-map"),
         encapsulation: arg_of(unit, "encapsulation").map(str::to_string),
