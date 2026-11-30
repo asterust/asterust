@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.4...asterust-junos-v0.5.5) - 2026-11-30
+
+### Added
+
+- *(junos)* parse interface tunnels, UDP ports, BFD damping and vlan-tags inner-list
+
+### Other
+
+- Merge pull request #212 from asterust/feat/junos-interface-units
+
 ## [0.5.4](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.3...asterust-junos-v0.5.4) - 2026-11-30
 
 ### Added
