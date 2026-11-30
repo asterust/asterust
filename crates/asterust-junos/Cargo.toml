@@ -1,6 +1,6 @@
 [package]
 name = "asterust-junos"
-version = "0.5.6"
+version = "0.5.7"
 edition = "2021"
 description = "Typed Juniper JunOS config views (interfaces, protocols, routing instances and options, policy options, firewall filters, class of service, system, services) extracted from an asterust config tree."
 keywords = ["junos", "juniper", "network", "config", "parser"]
