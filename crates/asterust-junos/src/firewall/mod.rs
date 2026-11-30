@@ -7,22 +7,25 @@
 
 mod family;
 mod policer;
+mod prefix_action;
 
-pub use family::{FilterAction, FilterActions, FilterTerm, FirewallFilter, MatchCondition};
+pub use family::{FilterAction, FilterActions, FilterKind, FilterTerm, FirewallFilter, MatchCondition};
 pub use policer::Policer;
+pub use prefix_action::PrefixAction;
 
 use crate::{named_children, top_level};
 use asterust::config::Config;
 use family::filters;
 use policer::parse_policer;
+use prefix_action::prefix_actions;
 
-/// The top-level `firewall` configuration. `simple-filter`, `service-filter` and `prefix-action`
-/// are not extracted.
+/// The top-level `firewall` configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Firewall {
     pub filters: Vec<FirewallFilter>,
     pub policers: Vec<Policer>,
+    pub prefix_actions: Vec<PrefixAction>,
 }
 
 /// Returns the top-level `firewall` block, or `None` if there is none.
@@ -45,6 +48,7 @@ pub fn firewall(config: &Config) -> Option<Firewall> {
         policers: named_children(root, "policer")
             .map(|(name, line)| parse_policer(name, line))
             .collect(),
+        prefix_actions: prefix_actions(root),
     })
 }
 
@@ -273,5 +277,268 @@ firewall {
     #[test]
     fn no_firewall_is_none() {
         assert!(firewall(&juniper::parse_braces("system {\n host-name r1;\n}\n")).is_none());
+    }
+
+    // Adapted from the Routing Policies, Firewall Filters, and Traffic Policers User Guide: the `show firewall` output
+    // of the service filter example, the prefix-specific policing example (Configuring Prefix-Specific Counting and
+    // Policing Actions) and the hierarchical policer example; see the README "Sources".
+    const DOC_ACTIONS: &str = r#"
+firewall {
+    family inet {
+        prefix-action psa-1Mbps-per-source-24-32-256 {
+            policer 1Mbps-policer;
+            subnet-prefix-length 24;
+            source-prefix-length 32;
+        }
+        filter limit-source-one-24 {
+            term one {
+                from {
+                    source-address {
+                        10.10.10.0/24;
+                    }
+                }
+                then prefix-action psa-1Mbps-per-source-24-32-256;
+            }
+        }
+        service-filter in_filter_presvc {
+            term t1 {
+                from {
+                    protocol tcp;
+                    source-port bgp;
+                }
+                then {
+                    count svc_in_pkts;
+                    service;
+                }
+            }
+        }
+        service-filter in_filter_postsvc {
+            term t2 {
+                from {
+                    protocol tcp;
+                    source-port bgp;
+                }
+                then {
+                    count svc_in_pkts_rtn;
+                    skip;
+                }
+            }
+        }
+    }
+    family inet {
+        filter sam {
+            term all {
+                then {
+                    count count_sam;
+                    sample;
+                }
+            }
+        }
+        filter "$upstream-inet" {
+            interface-specific;
+            term P0-Aggregate {
+                from {
+                    dscp 46;
+                }
+                then {
+                    hierarchical-policer "$P0-IN";
+                    next term;
+                }
+            }
+            term P1-Premium {
+                from {
+                    dscp [ 46 22 ];
+                }
+                then {
+                    force-premium;
+                    next term;
+                }
+            }
+        }
+    }
+}
+"#;
+
+    fn find<'a>(firewall: &'a Firewall, name: &str) -> &'a FirewallFilter {
+        firewall.filters.iter().find(|f| f.name == name).unwrap()
+    }
+
+    #[test]
+    fn reads_the_guide_prefix_action() {
+        let firewall = parse(DOC_ACTIONS);
+        let action = &firewall.prefix_actions[0];
+        assert_eq!(action.family, "inet");
+        assert_eq!(action.name, "psa-1Mbps-per-source-24-32-256");
+        assert_eq!(action.policer.as_deref(), Some("1Mbps-policer"));
+        assert_eq!(action.subnet_prefix_length.as_deref(), Some("24"));
+        assert_eq!(action.source_prefix_length.as_deref(), Some("32"));
+        assert!(!action.count);
+        assert_eq!(
+            find(&firewall, "limit-source-one-24").terms[0]
+                .then
+                .prefix_action
+                .as_deref(),
+            Some("psa-1Mbps-per-source-24-32-256")
+        );
+    }
+
+    #[test]
+    fn reads_the_guide_service_filters() {
+        let firewall = parse(DOC_ACTIONS);
+        let pre = find(&firewall, "in_filter_presvc");
+        assert_eq!(pre.kind, FilterKind::ServiceFilter);
+        assert_eq!(pre.family, "inet");
+        assert!(pre.terms[0].then.service);
+        assert_eq!(pre.terms[0].then.count.as_deref(), Some("svc_in_pkts"));
+        assert!(!pre.terms[0].then.skip);
+
+        let post = find(&firewall, "in_filter_postsvc");
+        assert!(post.terms[0].then.skip);
+        assert!(!post.terms[0].then.service);
+        assert_eq!(find(&firewall, "sam").kind, FilterKind::Filter);
+    }
+
+    #[test]
+    fn reads_the_guide_sample_and_hierarchical_policer() {
+        let firewall = parse(DOC_ACTIONS);
+        assert!(find(&firewall, "sam").terms[0].then.sample);
+
+        let upstream = find(&firewall, "$upstream-inet");
+        assert!(upstream.interface_specific);
+        assert_eq!(upstream.terms[0].then.hierarchical_policer.as_deref(), Some("$P0-IN"));
+        assert_eq!(upstream.terms[0].then.action, Some(FilterAction::NextTerm));
+        assert!(upstream.terms[1].then.force_premium);
+        assert_eq!(upstream.terms[1].from[0].values, ["46", "22"]);
+    }
+
+    // Not from documentation: the actions and filter statements of the CLI Reference and the actions tables of the
+    // guide. See the README "Sources".
+    #[test]
+    fn reads_the_other_actions_and_filter_statements() {
+        let firewall = parse(
+            r#"
+firewall {
+    filter DIRECT {
+        accounting-profile PROFILE;
+        enhanced-mode;
+        fast-lookup-filter;
+        filter-list-template;
+        interface-shared;
+        physical-interface-filter;
+        promote gre-key;
+        term t {
+            then {
+                reject tcp-reset;
+            }
+        }
+        term u {
+            then {
+                bgp-output-queue-priority 5;
+                dont-fragment set;
+                dscp af11;
+                enhanced-hierarchical-policer;
+                ipsec-sa SA;
+                load-balance GROUP;
+                logical-system LS1;
+                next-hop-group NHG;
+                next-ip 192.0.2.1;
+                next-ip6 2001:db8::1;
+                packet-mode;
+                policy-map MAP;
+                port-mirror-instance MIRROR;
+                routing-instance VRF-A;
+                service-accounting;
+                service-filter-hit;
+                slice SLICE1;
+                source-class SC;
+                destination-class DC;
+                topology TOPO;
+                traffic-class 3;
+                exclude-accounting;
+                decapsulate gre routing-instance VRF-B;
+                encapsulate TEMPLATE;
+            }
+        }
+        term v {
+            then {
+                next-interface {
+                    xe-0/1/0.1;
+                    routing-instance rins1;
+                }
+                three-color-policer {
+                    single-rate srTCM1;
+                }
+            }
+        }
+        term w {
+            then next-interface ge-0/0/0.0;
+        }
+        term x {
+            then port-mirror;
+        }
+    }
+}
+"#,
+        );
+        let filter = &firewall.filters[0];
+        assert_eq!(filter.family, "inet");
+        assert_eq!(filter.kind, FilterKind::Filter);
+        assert_eq!(filter.accounting_profile.as_deref(), Some("PROFILE"));
+        assert!(filter.enhanced_mode && filter.fast_lookup_filter && filter.filter_list_template);
+        assert!(filter.interface_shared && filter.physical_interface_filter && filter.promote_gre_key);
+        assert!(!filter.interface_specific);
+
+        let reject = &filter.terms[0].then;
+        assert_eq!(reject.action, Some(FilterAction::Reject));
+        assert_eq!(reject.reject_message.as_deref(), Some("tcp-reset"));
+
+        let then = &filter.terms[1].then;
+        assert_eq!(then.bgp_output_queue_priority.as_deref(), Some("5"));
+        assert_eq!(then.dont_fragment.as_deref(), Some("set"));
+        assert_eq!(then.dscp.as_deref(), Some("af11"));
+        assert!(then.enhanced_hierarchical_policer);
+        assert_eq!(then.ipsec_sa.as_deref(), Some("SA"));
+        assert_eq!(then.load_balance.as_deref(), Some("GROUP"));
+        assert_eq!(then.logical_system.as_deref(), Some("LS1"));
+        assert_eq!(then.next_hop_group.as_deref(), Some("NHG"));
+        assert_eq!(then.next_ip.as_deref(), Some("192.0.2.1"));
+        assert_eq!(then.next_ip6.as_deref(), Some("2001:db8::1"));
+        assert!(then.packet_mode);
+        assert_eq!(then.policy_map.as_deref(), Some("MAP"));
+        assert!(then.port_mirror);
+        assert_eq!(then.port_mirror_instance.as_deref(), Some("MIRROR"));
+        assert_eq!(then.routing_instance.as_deref(), Some("VRF-A"));
+        assert!(then.service_accounting && then.service_filter_hit && then.exclude_accounting);
+        assert_eq!(then.slice.as_deref(), Some("SLICE1"));
+        assert_eq!(then.source_class.as_deref(), Some("SC"));
+        assert_eq!(then.destination_class.as_deref(), Some("DC"));
+        assert_eq!(then.topology.as_deref(), Some("TOPO"));
+        assert_eq!(then.traffic_class.as_deref(), Some("3"));
+        assert_eq!(then.decapsulate.as_deref(), Some("gre routing-instance VRF-B"));
+        assert_eq!(then.encapsulate.as_deref(), Some("TEMPLATE"));
+
+        let block = &filter.terms[2].then;
+        assert_eq!(block.next_interface.as_deref(), Some("xe-0/1/0.1"));
+        assert_eq!(block.next_interface_routing_instance.as_deref(), Some("rins1"));
+        assert_eq!(block.three_color_policer.as_deref(), Some("single-rate srTCM1"));
+
+        assert_eq!(filter.terms[3].then.next_interface.as_deref(), Some("ge-0/0/0.0"));
+        assert!(filter.terms[4].then.port_mirror);
+        assert_eq!(filter.terms[4].then.port_mirror_instance, None);
+    }
+
+    // Not from documentation: the `simple-filter` of the CLI Reference page.
+    #[test]
+    fn reads_simple_filters() {
+        let firewall = parse(
+            "firewall {\n    family inet {\n        simple-filter SF {\n            term t {\n                from {\n                    source-address 10.0.0.0/8;\n                }\n                then {\n                    forwarding-class expedited-forwarding;\n                    loss-priority low;\n                }\n            }\n        }\n    }\n}\n",
+        );
+        let filter = &firewall.filters[0];
+        assert_eq!(filter.kind, FilterKind::SimpleFilter);
+        assert_eq!(
+            filter.terms[0].then.forwarding_class.as_deref(),
+            Some("expedited-forwarding")
+        );
+        assert_eq!(filter.terms[0].then.loss_priority.as_deref(), Some("low"));
     }
 }
