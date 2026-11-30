@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.3...asterust-junos-v0.5.4) - 2026-11-30
+
+### Added
+
+- *(junos)* parse the remaining optics-options and otn-options statements
+
+### Other
+
+- Merge pull request #210 from asterust/feat/junos-interfaces-gaps
+
 ## [0.5.3](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.2...asterust-junos-v0.5.3) - 2026-11-30
 
 ### Other
