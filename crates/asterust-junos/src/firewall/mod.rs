@@ -6,18 +6,24 @@
 //! - [`[edit firewall]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-firewall.html)
 
 mod family;
+mod hierarchical_policer;
 mod policer;
 mod prefix_action;
+mod three_color_policer;
 
 pub use family::{FilterAction, FilterActions, FilterKind, FilterTerm, FirewallFilter, MatchCondition};
+pub use hierarchical_policer::{HierarchicalLimit, HierarchicalPolicer};
 pub use policer::Policer;
 pub use prefix_action::PrefixAction;
+pub use three_color_policer::{ThreeColorPolicer, ThreeColorRate};
 
 use crate::{named_children, top_level};
 use asterust::config::Config;
 use family::filters;
+use hierarchical_policer::parse_hierarchical_policer;
 use policer::parse_policer;
 use prefix_action::prefix_actions;
+use three_color_policer::parse_three_color_policer;
 
 /// The top-level `firewall` configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +31,8 @@ use prefix_action::prefix_actions;
 pub struct Firewall {
     pub filters: Vec<FirewallFilter>,
     pub policers: Vec<Policer>,
+    pub three_color_policers: Vec<ThreeColorPolicer>,
+    pub hierarchical_policers: Vec<HierarchicalPolicer>,
     pub prefix_actions: Vec<PrefixAction>,
 }
 
@@ -47,6 +55,12 @@ pub fn firewall(config: &Config) -> Option<Firewall> {
         filters: filters(root),
         policers: named_children(root, "policer")
             .map(|(name, line)| parse_policer(name, line))
+            .collect(),
+        three_color_policers: named_children(root, "three-color-policer")
+            .map(|(name, line)| parse_three_color_policer(name, line))
+            .collect(),
+        hierarchical_policers: named_children(root, "hierarchical-policer")
+            .map(|(name, line)| parse_hierarchical_policer(name, line))
             .collect(),
         prefix_actions: prefix_actions(root),
     })
@@ -540,5 +554,185 @@ firewall {
             Some("expedited-forwarding")
         );
         assert_eq!(filter.terms[0].then.loss_priority.as_deref(), Some("low"));
+    }
+
+    // Adapted from the Routing Policies, Firewall Filters, and Traffic Policers User Guide: the `show firewall` output
+    // of the single-rate, two-rate and logical interface three-color policer examples, the packets-per-second policer
+    // example, the policers of Applying Policers to Interfaces and the hierarchical policer example; see the README
+    // "Sources".
+    const DOC_POLICERS: &str = r#"
+firewall {
+    three-color-policer srTCM1-ca {
+        action {
+            loss-priority high then discard;
+        }
+        single-rate {
+            color-aware;
+            committed-information-rate 40m;
+            committed-burst-size 100k;
+            excess-burst-size 200k;
+        }
+    }
+    three-color-policer trTCM2-cb {
+        logical-interface-policer;
+        action {
+            loss-priority high then discard;
+        }
+        two-rate {
+            color-blind;
+            committed-information-rate 40m;
+            committed-burst-size 100k;
+            peak-information-rate 60m;
+            peak-burst-size 200k;
+        }
+    }
+    policer police_pps {
+        if-exceeding-pps {
+            pps-limit 1k;
+            packet-burst 150;
+        }
+        then discard;
+    }
+    policer aggregate_police1 {
+        logical-interface-policer;
+        if-exceeding {
+            bandwidth-limit 100m;
+            burst-size-limit 500k;
+        }
+        then {
+            discard;
+        }
+    }
+    hierarchical-policer policer1 {
+        aggregate {
+            if-exceeding {
+                bandwidth-limit 300m;
+                burst-size-limit 30k;
+            }
+            then {
+                forwarding-class fc1;
+            }
+        }
+        premium {
+            if-exceeding {
+                bandwidth-limit 100m;
+                burst-size-limit 50k;
+            }
+            then {
+                discard;
+            }
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_three_color_policers() {
+        let firewall = parse(DOC_POLICERS);
+        assert_eq!(firewall.three_color_policers.len(), 2);
+
+        let single = &firewall.three_color_policers[0];
+        assert_eq!(single.name, "srTCM1-ca");
+        assert_eq!(single.actions, ["loss-priority high then discard"]);
+        assert!(!single.logical_interface_policer);
+        assert!(single.two_rate.is_none());
+        let rate = single.single_rate.as_ref().unwrap();
+        assert_eq!(rate.color_aware, Some(true));
+        assert_eq!(rate.committed_information_rate.as_deref(), Some("40m"));
+        assert_eq!(rate.committed_burst_size.as_deref(), Some("100k"));
+        assert_eq!(rate.excess_burst_size.as_deref(), Some("200k"));
+        assert_eq!(rate.peak_information_rate, None);
+
+        let two = &firewall.three_color_policers[1];
+        assert!(two.logical_interface_policer);
+        assert!(two.single_rate.is_none());
+        let rate = two.two_rate.as_ref().unwrap();
+        assert_eq!(rate.color_aware, Some(false));
+        assert_eq!(rate.peak_information_rate.as_deref(), Some("60m"));
+        assert_eq!(rate.peak_burst_size.as_deref(), Some("200k"));
+        assert_eq!(rate.excess_burst_size, None);
+    }
+
+    #[test]
+    fn reads_the_guide_packet_rate_and_interface_policers() {
+        let firewall = parse(DOC_POLICERS);
+        let pps = &firewall.policers[0];
+        assert_eq!(pps.name, "police_pps");
+        assert_eq!(pps.pps_limit.as_deref(), Some("1k"));
+        assert_eq!(pps.packet_burst.as_deref(), Some("150"));
+        assert_eq!(pps.bandwidth_limit, None);
+        assert!(pps.discard);
+        assert!(!pps.logical_interface_policer);
+
+        let aggregate = &firewall.policers[1];
+        assert!(aggregate.logical_interface_policer);
+        assert_eq!(aggregate.bandwidth_limit.as_deref(), Some("100m"));
+        assert_eq!(aggregate.pps_limit, None);
+    }
+
+    #[test]
+    fn reads_the_guide_hierarchical_policer() {
+        let firewall = parse(DOC_POLICERS);
+        let policer = &firewall.hierarchical_policers[0];
+        assert_eq!(policer.name, "policer1");
+        let aggregate = policer.aggregate.as_ref().unwrap();
+        assert_eq!(aggregate.bandwidth_limit.as_deref(), Some("300m"));
+        assert_eq!(aggregate.burst_size_limit.as_deref(), Some("30k"));
+        assert_eq!(aggregate.forwarding_class.as_deref(), Some("fc1"));
+        assert!(!aggregate.discard);
+        let premium = policer.premium.as_ref().unwrap();
+        assert_eq!(premium.bandwidth_limit.as_deref(), Some("100m"));
+        assert!(premium.discard);
+    }
+
+    // Not from documentation: the remaining policer statements of the CLI Reference pages. See the README "Sources".
+    #[test]
+    fn reads_the_other_policer_statements() {
+        let firewall = parse(
+            r#"
+firewall {
+    policer P {
+        filter-specific;
+        physical-interface-policer;
+        logical-bandwidth-policer;
+        shared-bandwidth-policer;
+        if-exceeding {
+            bandwidth-percent 20;
+        }
+    }
+    three-color-policer T {
+        filter-specific;
+        physical-interface-policer;
+        shared-bandwidth-policer;
+    }
+    hierarchical-policer H {
+        aggregate {
+            if-exceeding-pps {
+                pps-limit 5k;
+                packet-burst 100;
+            }
+            then {
+                loss-priority low;
+            }
+        }
+    }
+}
+"#,
+        );
+        let policer = &firewall.policers[0];
+        assert!(policer.filter_specific && policer.physical_interface_policer);
+        assert!(policer.logical_bandwidth_policer && policer.shared_bandwidth_policer);
+        assert!(!policer.logical_interface_policer);
+
+        let three = &firewall.three_color_policers[0];
+        assert!(three.filter_specific && three.physical_interface_policer && three.shared_bandwidth_policer);
+        assert!(three.actions.is_empty());
+        assert!(three.single_rate.is_none());
+
+        let aggregate = firewall.hierarchical_policers[0].aggregate.as_ref().unwrap();
+        assert_eq!(aggregate.pps_limit.as_deref(), Some("5k"));
+        assert_eq!(aggregate.packet_burst.as_deref(), Some("100"));
+        assert_eq!(aggregate.loss_priority.as_deref(), Some("low"));
+        assert!(firewall.hierarchical_policers[0].premium.is_none());
     }
 }
