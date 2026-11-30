@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.17...asterust-junos-v0.4.0) - 2026-11-30
+
+### Added
+
+- *(junos)* parse class-of-service definitions
+
+### Other
+
+- Merge pull request #181 from asterust/refactor/junos-device-fields
+- Merge pull request #180 from asterust/feat/junos-class-of-service
+- *(junos)* [**breaking**] expose the Junos views as fields of JunosDevice
+
 ## [0.3.17](https://github.com/asterust/asterust/compare/asterust-junos-v0.3.16...asterust-junos-v0.3.17) - 2026-11-30
 
 ### Added
