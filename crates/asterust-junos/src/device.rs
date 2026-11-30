@@ -7,6 +7,7 @@ use crate::policy_options::{policy_options, PolicyOptions};
 use crate::protocols::{protocols, Protocols};
 use crate::routing_instances::{routing_instances, RoutingInstance};
 use crate::routing_options::{routing_options, RoutingOptions};
+use crate::services::{services, Services};
 use crate::system::{system, System};
 use asterust::config::{juniper, Config};
 
@@ -34,6 +35,7 @@ pub struct JunosDevice {
     pub routing_options: Option<RoutingOptions>,
     pub policy_options: Option<PolicyOptions>,
     pub firewall: Option<Firewall>,
+    pub services: Option<Services>,
     pub system: Option<System>,
 }
 
@@ -53,6 +55,7 @@ impl JunosDevice {
             routing_options: routing_options(&config),
             policy_options: policy_options(&config),
             firewall: firewall(&config),
+            services: services(&config),
             system: system(&config),
             config,
         }
