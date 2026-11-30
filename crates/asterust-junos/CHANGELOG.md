@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.6...asterust-junos-v0.5.7) - 2026-11-30
+
+### Added
+
+- *(junos)* parse interface esi and family ethernet-switching
+
+### Other
+
+- Merge pull request #217 from asterust/feat/junos-ethernet-switching
+- Merge branch 'main' into feat/junos-ethernet-switching
+
 ## [0.5.6](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.5...asterust-junos-v0.5.6) - 2026-11-30
 
 ### Added
