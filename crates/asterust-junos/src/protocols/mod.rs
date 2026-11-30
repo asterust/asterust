@@ -67,3 +67,84 @@ pub use pim::{
 pub use rsvp::{Rsvp, RsvpBypass, RsvpGracefulRestart, RsvpInterface, RsvpLinkProtection, RsvpPreemption};
 pub use source_packet_routing::{PathSegmentList, SegmentHop, SegmentList, SourcePacketRouting, SourceRoutingPath};
 pub use traceoptions::{TraceFlag, Traceoptions};
+
+use asterust::config::Config;
+
+/// The `protocols` hierarchy of a configuration: one field per protocol that is read, `None` if it is not configured.
+///
+/// `l2vpn` is read per routing instance, see [`RoutingInstance`](crate::routing_instances::RoutingInstance).
+///
+/// # Examples
+///
+/// ```
+/// use asterust::config::juniper;
+/// use asterust_junos::protocols::protocols;
+///
+/// let config = juniper::parse_braces("protocols {\n    ospf {\n        area 0.0.0.0;\n    }\n}\n");
+/// let protocols = protocols(&config);
+/// assert_eq!(protocols.ospf.unwrap().areas[0].id, "0.0.0.0");
+/// assert!(protocols.bgp.is_none());
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Protocols {
+    pub bgp: Option<Bgp>,
+    pub evpn: Option<Evpn>,
+    pub igmp: Option<Igmp>,
+    pub isis: Option<Isis>,
+    pub ldp: Option<Ldp>,
+    pub lldp: Option<Lldp>,
+    pub mld: Option<Mld>,
+    pub mpls: Option<Mpls>,
+    pub ospf: Option<Ospf>,
+    pub ospf3: Option<Ospf3>,
+    pub pcep: Option<Pcep>,
+    pub pim: Option<Pim>,
+    pub rsvp: Option<Rsvp>,
+    pub source_packet_routing: Option<SourcePacketRouting>,
+}
+
+/// Reads every supported protocol of the `protocols` block of `config`.
+pub fn protocols(config: &Config) -> Protocols {
+    Protocols {
+        bgp: bgp::bgp(config),
+        evpn: evpn::evpn(config),
+        igmp: igmp::igmp(config),
+        isis: isis::isis(config),
+        ldp: ldp::ldp(config),
+        lldp: lldp::lldp(config),
+        mld: mld::mld(config),
+        mpls: mpls::mpls(config),
+        ospf: ospf::ospf(config),
+        ospf3: ospf3::ospf3(config),
+        pcep: pcep::pcep(config),
+        pim: pim::pim(config),
+        rsvp: rsvp::rsvp(config),
+        source_packet_routing: source_packet_routing::source_packet_routing(config),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use asterust::config::juniper;
+
+    #[test]
+    fn reads_each_configured_protocol_and_leaves_the_rest_none() {
+        let config = juniper::parse_braces(
+            "protocols {\n    bgp {\n        group IBGP {\n            type internal;\n        }\n    }\n    mpls {\n        interface all;\n    }\n    pcep {\n        pce pce1 {\n            destination-port 4189;\n        }\n    }\n    lldp {\n        interface all;\n    }\n}\n",
+        );
+        let protocols = protocols(&config);
+        assert_eq!(protocols.bgp.unwrap().groups[0].name, "IBGP");
+        assert_eq!(protocols.mpls.unwrap().interfaces[0].name, "all");
+        assert_eq!(protocols.pcep.unwrap().pces[0].name, "pce1");
+        assert_eq!(protocols.lldp.unwrap().interfaces[0].name, "all");
+        assert!(protocols.ospf.is_none() && protocols.isis.is_none() && protocols.rsvp.is_none());
+    }
+
+    #[test]
+    fn no_protocols_block_gives_an_empty_value() {
+        let config = juniper::parse_braces("system {\n    host-name pe1;\n}\n");
+        assert_eq!(protocols(&config), Protocols::default());
+    }
+}

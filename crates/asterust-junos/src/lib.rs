@@ -5,7 +5,7 @@
 //! `routing-options`, `routing-instances`, `policy-options`, `firewall`, `system`), so each module
 //! exposes a free function that reads the relevant block from a [`asterust::config::Config`] rather
 //! than a per-block constructor. [`JunosDevice`] bundles a parsed config with all of them as
-//! getters.
+//! fields, so `protocols { bgp { ... } }` is `device.protocols.bgp`.
 //!
 //! The module tree mirrors the configuration hierarchy: `system { radius-server ... }` is
 //! `system::radius_server` and `protocols { bgp { ... } }` is `protocols::bgp`. A statement with
@@ -27,7 +27,7 @@
 //! use asterust_junos::JunosDevice;
 //!
 //! let device = JunosDevice::parse("interfaces {\n    lo0 {\n        unit 0;\n    }\n}\n");
-//! assert_eq!(device.interfaces()[0].name, "lo0");
+//! assert_eq!(device.interfaces[0].name, "lo0");
 //! ```
 //!
 //! # See also
