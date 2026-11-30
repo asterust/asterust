@@ -13,6 +13,7 @@ pub mod isis;
 pub mod l2vpn;
 pub mod ldp;
 pub mod lldp;
+pub mod lldp_med;
 pub mod mld;
 pub mod mpls;
 pub mod ospf;
@@ -46,6 +47,7 @@ pub use ldp::{
     LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
 };
 pub use lldp::{Lldp, LldpChassisId, LldpInterface};
+pub use lldp_med::{CivicAddressElement, CivicLocation, LldpMed, LldpMedInterface, LldpMedLocation};
 pub use mld::{Mld, MldInterface};
 pub use mpls::{
     Mpls, MplsAdminGroup, MplsDiffservTe, MplsInterface, MplsLogUpdown, MplsPathMtu, MplsPollingProfile,
@@ -94,6 +96,7 @@ pub struct Protocols {
     pub isis: Option<Isis>,
     pub ldp: Option<Ldp>,
     pub lldp: Option<Lldp>,
+    pub lldp_med: Option<LldpMed>,
     pub mld: Option<Mld>,
     pub mpls: Option<Mpls>,
     pub ospf: Option<Ospf>,
@@ -113,6 +116,7 @@ pub fn protocols(config: &Config) -> Protocols {
         isis: isis::isis(config),
         ldp: ldp::ldp(config),
         lldp: lldp::lldp(config),
+        lldp_med: lldp_med::lldp_med(config),
         mld: mld::mld(config),
         mpls: mpls::mpls(config),
         ospf: ospf::ospf(config),
