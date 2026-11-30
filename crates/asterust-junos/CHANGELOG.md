@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.5...asterust-junos-v0.5.6) - 2026-11-30
+
+### Added
+
+- *(junos)* parse three-color and hierarchical policers and more policer options
+- *(junos)* parse simple and service filters, prefix actions and more filter actions
+
+### Other
+
+- Merge pull request #214 from asterust/feat/junos-firewall-gaps
+
 ## [0.5.5](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.4...asterust-junos-v0.5.5) - 2026-11-30
 
 ### Added
