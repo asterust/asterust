@@ -10,7 +10,7 @@
 mod bfd_liveness_detection;
 mod lacp;
 
-pub use bfd_liveness_detection::BfdLivenessDetection;
+pub use bfd_liveness_detection::{BfdDamping, BfdLivenessDetection};
 pub use lacp::Lacp;
 
 use crate::{arg_of, child_block, toggle};

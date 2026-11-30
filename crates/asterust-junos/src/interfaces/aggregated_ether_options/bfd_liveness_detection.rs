@@ -8,7 +8,20 @@
 use crate::{arg_of, child_block, has_leaf};
 use asterust::config::ConfigLine;
 
-/// The BFD session of an aggregated Ethernet bundle. The `damping` block is not extracted.
+/// The BFD `damping` of an aggregated Ethernet bundle's session.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct BfdDamping {
+    /// Seconds.
+    pub half_life_interval: Option<String>,
+    pub increment: Option<String>,
+    /// Seconds.
+    pub max_suppress_time: Option<String>,
+    pub reuse: Option<String>,
+    pub suppress: Option<String>,
+}
+
+/// The BFD session of an aggregated Ethernet bundle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BfdLivenessDetection {
@@ -33,6 +46,7 @@ pub struct BfdLivenessDetection {
     /// The name of the `security authentication-key-chains` entry; the keys are not extracted.
     pub authentication_key_chain: Option<String>,
     pub authentication_loose_check: bool,
+    pub damping: Option<BfdDamping>,
 }
 
 pub(super) fn parse_bfd_liveness_detection(bfd: &ConfigLine) -> BfdLivenessDetection {
@@ -58,6 +72,16 @@ pub(super) fn parse_bfd_liveness_detection(bfd: &ConfigLine) -> BfdLivenessDetec
         authentication_algorithm: nested("authentication", "algorithm"),
         authentication_key_chain: nested("authentication", "key-chain"),
         authentication_loose_check: authentication.is_some_and(|auth| has_leaf(auth, "loose-check")),
+        damping: child_block(bfd, "damping").map(|damping| {
+            let field = |keyword: &str| arg_of(damping, keyword).map(str::to_string);
+            BfdDamping {
+                half_life_interval: field("half-life-interval"),
+                increment: field("increment"),
+                max_suppress_time: field("max-suppress-time"),
+                reuse: field("reuse"),
+                suppress: field("suppress"),
+            }
+        }),
     }
 }
 
@@ -141,5 +165,37 @@ interfaces {
         assert!(!bfd.no_adaptation);
         assert_eq!(bfd.authentication_algorithm, None);
         assert!(!bfd.authentication_loose_check);
+    }
+
+    // Not from documentation: written from the damping CLI Reference page. See the README "Sources".
+    #[test]
+    fn extracts_damping() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            "interfaces {\n    ae0 {\n        aggregated-ether-options {\n            bfd-liveness-detection {\n                damping {\n                    half-life-interval 60;\n                    increment 1000;\n                    max-suppress-time 300;\n                    reuse 750;\n                    suppress 3000;\n                }\n            }\n        }\n    }\n    ae1 {\n        aggregated-ether-options {\n            bfd-liveness-detection {\n                multiplier 3;\n            }\n        }\n    }\n}\n",
+        ));
+        let damping = ifaces[0]
+            .aggregated_ether_options
+            .as_ref()
+            .unwrap()
+            .bfd_liveness_detection
+            .as_ref()
+            .unwrap()
+            .damping
+            .as_ref()
+            .unwrap();
+        assert_eq!(damping.half_life_interval.as_deref(), Some("60"));
+        assert_eq!(damping.increment.as_deref(), Some("1000"));
+        assert_eq!(damping.max_suppress_time.as_deref(), Some("300"));
+        assert_eq!(damping.reuse.as_deref(), Some("750"));
+        assert_eq!(damping.suppress.as_deref(), Some("3000"));
+
+        let bfd = ifaces[1]
+            .aggregated_ether_options
+            .as_ref()
+            .unwrap()
+            .bfd_liveness_detection
+            .as_ref()
+            .unwrap();
+        assert!(bfd.damping.is_none());
     }
 }

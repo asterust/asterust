@@ -23,7 +23,7 @@ mod otn_options;
 mod tca;
 mod unit;
 
-pub use aggregated_ether_options::{AggregatedEtherOptions, BfdLivenessDetection, Lacp};
+pub use aggregated_ether_options::{AggregatedEtherOptions, BfdDamping, BfdLivenessDetection, Lacp};
 pub use auto_configure::{AutoConfigure, AutoConfigureProfile, AutoConfigureRanges};
 pub use ether_options::{EtherOptions, Ieee8023ad};
 pub use hold_time::HoldTime;
@@ -33,7 +33,8 @@ pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, Preem
 pub use tca::Tca;
 pub use unit::{
     AddressArp, BandwidthThreshold, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit, RpfCheck,
-    TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, VlanMap, VlanTags, VrrpGroup, VrrpInheritFrom, VrrpTrack,
+    TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VlanMap, VlanTags, VrrpGroup, VrrpInheritFrom,
+    VrrpTrack,
 };
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, top_level};
