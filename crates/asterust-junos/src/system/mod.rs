@@ -35,6 +35,7 @@
 //! - [saved-core-files (System)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/saved-core-files-edit-system.html)
 //! - [unattended-boot](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/unattended-boot-edit-system.html)
 
+mod access_line;
 mod accounting;
 mod archival;
 mod arp;
@@ -45,10 +46,12 @@ mod backup_router;
 mod commit;
 mod configuration;
 mod configuration_database;
+mod ddos_protection;
 mod demux_options;
 mod dynamic_profile_options;
 mod export_format;
 mod extensions;
+mod fib_streaming;
 mod health_monitor;
 mod icmp;
 mod internet_options;
@@ -61,6 +64,7 @@ mod master_password;
 mod monitor;
 mod name_server;
 mod ntp;
+mod packet_forwarding_options;
 mod password_options;
 mod pixel_tracing;
 mod ports;
@@ -80,6 +84,7 @@ mod tacplus_options;
 mod tacplus_server;
 mod tracing;
 
+pub use access_line::{AccessLine, AccessLineAdjustment};
 pub use accounting::{Accounting, AccountingDestination};
 pub use archival::{Archival, ArchivalConfiguration};
 pub use arp::Arp;
@@ -92,10 +97,12 @@ pub use configuration::ConfigurationInput;
 pub use configuration_database::{
     ConfigurationDatabase, DatabaseResize, EphemeralDatabase, EphemeralInstance, VirtualMemoryProcess,
 };
+pub use ddos_protection::{DdosFlowLevels, DdosFpc, DdosGlobal, DdosPacketType, DdosProtection, DdosProtocolGroup};
 pub use demux_options::DemuxOptions;
 pub use dynamic_profile_options::DynamicProfileOptions;
 pub use export_format::ExportFormat;
 pub use extensions::{ExtensionApplication, ExtensionProvider, Extensions, ProviderLicense};
+pub use fib_streaming::{FibStreaming, FibStreamingTable};
 pub use health_monitor::HealthMonitor;
 pub use icmp::Icmp;
 pub use internet_options::{IcmpRateLimit, InternetOptions};
@@ -111,6 +118,10 @@ pub use monitor::{
 };
 pub use name_server::NameServer;
 pub use ntp::{Ntp, NtpAuthenticationKey, NtpHost};
+pub use packet_forwarding_options::{
+    HwMonitorProfile, HwResourceList, HwResourceMonitor, PacketForwardingOptions, PfeFirewall, PfeSystemProfile,
+    RecycleBandwidthProfile,
+};
 pub use password_options::PasswordOptions;
 pub use pixel_tracing::PixelTracing;
 pub use ports::{Auxiliary, Console, Ports};
@@ -144,6 +155,7 @@ pub use tracing::Tracing;
 use crate::{
     active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, toggle, top_level, unquote,
 };
+use access_line::parse_access_line;
 use accounting::parse_accounting;
 use archival::parse_archival;
 use arp::parse_arp;
@@ -155,10 +167,12 @@ use backup_router::parse_backup_router;
 use commit::parse_commit;
 use configuration::parse_configuration;
 use configuration_database::parse_configuration_database;
+use ddos_protection::parse_ddos_protection;
 use demux_options::parse_demux_options;
 use dynamic_profile_options::parse_dynamic_profile_options;
 use export_format::parse_export_format;
 use extensions::parse_extensions;
+use fib_streaming::parse_fib_streaming;
 use health_monitor::parse_health_monitor;
 use icmp::parse_icmp;
 use internet_options::parse_internet_options;
@@ -171,6 +185,7 @@ use master_password::parse_master_password;
 use monitor::parse_monitor;
 use name_server::name_servers;
 use ntp::parse_ntp;
+use packet_forwarding_options::parse_packet_forwarding_options;
 use password_options::parse_password_options;
 use pixel_tracing::parse_pixel_tracing;
 use ports::parse_ports;
@@ -264,6 +279,10 @@ pub struct System {
     pub monitor: Option<Monitor>,
     pub resiliency: Option<Resiliency>,
     pub snapshot: Option<Snapshot>,
+    pub access_line: Option<AccessLine>,
+    pub ddos_protection: Option<DdosProtection>,
+    pub fib_streaming: Option<FibStreaming>,
+    pub packet_forwarding_options: Option<PacketForwardingOptions>,
     /// The `protocol <name>` entries of `management-traffic`.
     pub management_traffic: Vec<ManagementTrafficProtocol>,
     /// Junos OS Evolved `auto-sw-sync node <name>` statements.
@@ -384,6 +403,11 @@ pub fn system(config: &Config) -> Option<System> {
         monitor: child_block(system, "monitor").map(parse_monitor),
         resiliency: child_block(system, "resiliency").map(parse_resiliency),
         snapshot: child_block(system, "snapshot").map(parse_snapshot),
+        access_line: child_block(system, "access-line").map(parse_access_line),
+        ddos_protection: child_block(system, "ddos-protection").map(parse_ddos_protection),
+        fib_streaming: child_block(system, "fib-streaming").map(parse_fib_streaming),
+        packet_forwarding_options: child_block(system, "packet-forwarding-options")
+            .map(parse_packet_forwarding_options),
         management_traffic: management_traffic(system),
         auto_sw_sync: auto_sw_sync(system),
         offline_nodes: child_block(system, "node")
