@@ -17,6 +17,7 @@ pub mod mld;
 pub mod mpls;
 pub mod ospf;
 pub mod ospf3;
+pub mod pcep;
 pub mod pim;
 pub mod rsvp;
 pub mod source_packet_routing;
@@ -57,6 +58,7 @@ pub use ospf::{
     OspfTrafficEngineering, OspfVirtualLink,
 };
 pub use ospf3::Ospf3;
+pub use pcep::{Pcep, PcepPce, PcepPceGroup, PcepPceType};
 pub use pim::{
     Pim, PimAnycast, PimAnycastRp, PimAutoRp, PimBfd, PimBidirectionalRp, PimBootstrapFamily, PimDfElection,
     PimEmbeddedRp, PimFamily, PimGracefulRestart, PimInterface, PimLimits, PimLocalRp, PimLocalRpFamily,
