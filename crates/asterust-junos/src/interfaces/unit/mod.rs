@@ -21,7 +21,7 @@ pub use vlan_map::VlanMap;
 pub use vlan_tags::VlanTags;
 
 use super::esi::{parse_esi, Esi};
-use crate::{arg_of, args_of, named_children};
+use crate::{active_children, arg_of, args_of, has_leaf, named_children};
 use asterust::config::ConfigLine;
 use family::parse_family;
 use tunnel::parse_tunnel;
@@ -43,6 +43,18 @@ pub struct InterfaceUnit {
     pub vlan_tags: Option<VlanTags>,
     pub tunnel: Option<UnitTunnel>,
     pub esi: Option<Esi>,
+    /// `proxy-macip-advertisement` on an IRB unit.
+    pub proxy_macip_advertisement: bool,
+    /// `enhanced-convergence` on an IRB unit.
+    pub enhanced_convergence: bool,
+    pub virtual_gateway_v4_mac: Option<String>,
+    pub virtual_gateway_v6_mac: Option<String>,
+    /// The `virtual-gateway-esi` of an IRB unit.
+    pub virtual_gateway_esi: Option<VirtualGatewayEsi>,
+    /// `proxy-arp` is configured; `proxy_arp_mode` is its `restricted` or `unrestricted` argument.
+    pub proxy_arp: bool,
+    pub proxy_arp_mode: Option<String>,
+    pub ip_address_owner: Option<String>,
     pub input_vlan_map: Option<VlanMap>,
     pub output_vlan_map: Option<VlanMap>,
     /// Logical encapsulation, e.g. `"vlan-bridge"` or `"vlan-ccc"`.
@@ -54,6 +66,28 @@ pub struct InterfaceUnit {
     pub iso_addresses: Vec<String>,
     /// The settings of each `family`, in the order written.
     pub family_settings: Vec<UnitFamily>,
+}
+
+/// The `virtual-gateway-esi` of an IRB unit: an ESI identifier and `all-active`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct VirtualGatewayEsi {
+    pub identifier: Option<String>,
+    pub all_active: bool,
+}
+
+fn parse_virtual_gateway_esi(unit: &ConfigLine) -> Option<VirtualGatewayEsi> {
+    let line =
+        active_children(unit).find(|c| c.text == "virtual-gateway-esi" || c.arg("virtual-gateway-esi").is_some())?;
+    let inline = line.arg("virtual-gateway-esi");
+    Some(VirtualGatewayEsi {
+        identifier: inline.filter(|v| *v != "all-active").map(str::to_string).or_else(|| {
+            active_children(line)
+                .find(|c| !c.text.contains(' ') && c.text != "all-active")
+                .map(|c| c.text.clone())
+        }),
+        all_active: inline == Some("all-active") || has_leaf(line, "all-active"),
+    })
 }
 
 pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
@@ -75,6 +109,14 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
         vlan_tags: parse_vlan_tags(unit),
         tunnel: parse_tunnel(unit),
         esi: parse_esi(unit),
+        proxy_macip_advertisement: has_leaf(unit, "proxy-macip-advertisement"),
+        enhanced_convergence: has_leaf(unit, "enhanced-convergence"),
+        virtual_gateway_v4_mac: arg_of(unit, "virtual-gateway-v4-mac").map(str::to_string),
+        virtual_gateway_v6_mac: arg_of(unit, "virtual-gateway-v6-mac").map(str::to_string),
+        virtual_gateway_esi: parse_virtual_gateway_esi(unit),
+        proxy_arp: has_leaf(unit, "proxy-arp") || arg_of(unit, "proxy-arp").is_some(),
+        proxy_arp_mode: arg_of(unit, "proxy-arp").map(str::to_string),
+        ip_address_owner: arg_of(unit, "ip-address-owner").map(str::to_string),
         input_vlan_map: parse_vlan_map(unit, "input-vlan-map"),
         output_vlan_map: parse_vlan_map(unit, "output-vlan-map"),
         encapsulation: arg_of(unit, "encapsulation").map(str::to_string),
@@ -202,5 +244,91 @@ interfaces {
         assert_eq!(bridge.name, "bridge");
         assert_eq!(bridge.vlan_id_list, ["100-200", "300"]);
         assert_eq!(bridge.vlan_id.as_deref(), Some("50"));
+    }
+
+    // Adapted from the EVPN-VXLAN User Guide, the IGMP snooping example: the `irb` units of the first leaf device; see
+    // the README "Sources".
+    #[test]
+    fn reads_the_guide_virtual_gateway_address() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            "interfaces {\n    irb {\n        unit 1 {\n            family inet {\n                address 10.1.1.1/24 {\n                    virtual-gateway-address 10.1.1.10;\n                }\n            }\n        }\n        unit 2 {\n            family inet {\n                address 10.2.1.1/24 {\n                    virtual-gateway-address 10.2.1.10;\n                }\n            }\n        }\n    }\n}\n",
+        ));
+        let units = &ifaces[0].units;
+        let address = &units[0].family_settings[0].addresses[0];
+        assert_eq!(address.address, "10.1.1.1/24");
+        assert_eq!(address.virtual_gateway_address.as_deref(), Some("10.1.1.10"));
+        assert_eq!(
+            units[1].family_settings[0].addresses[0]
+                .virtual_gateway_address
+                .as_deref(),
+            Some("10.2.1.10")
+        );
+    }
+
+    // Not from documentation: written from the CLI Reference pages; `virtual-gateway-esi` follows the `set` commands of
+    // the EVPN-VXLAN WAN example, in brace form. See the README "Sources".
+    #[test]
+    fn reads_the_irb_unit_statements() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    irb {
+        unit 1 {
+            proxy-macip-advertisement;
+            enhanced-convergence;
+            virtual-gateway-v4-mac 00:00:5e:00:01:01;
+            virtual-gateway-v6-mac 00:00:5e:00:02:01;
+            virtual-gateway-esi {
+                00:11:aa:aa:aa:aa:aa:aa:aa:aa;
+                all-active;
+            }
+            proxy-arp restricted;
+            ip-address-owner SERVICE;
+            family inet6 {
+                nd6-max-cache 1000;
+                nd6-stale-time 1200;
+                nd6-new-hold-limit 5;
+            }
+        }
+        unit 2 {
+            proxy-arp;
+            family inet;
+        }
+    }
+    ge-0/0/0 {
+        media-type fiber;
+        ether-options {
+            mdi-mode auto;
+            no-auto-mdix;
+        }
+    }
+}
+"#,
+        ));
+        let unit = &ifaces[0].units[0];
+        assert!(unit.proxy_macip_advertisement && unit.enhanced_convergence);
+        assert_eq!(unit.virtual_gateway_v4_mac.as_deref(), Some("00:00:5e:00:01:01"));
+        assert_eq!(unit.virtual_gateway_v6_mac.as_deref(), Some("00:00:5e:00:02:01"));
+        let esi = unit.virtual_gateway_esi.as_ref().unwrap();
+        assert_eq!(esi.identifier.as_deref(), Some("00:11:aa:aa:aa:aa:aa:aa:aa:aa"));
+        assert!(esi.all_active);
+        assert!(unit.proxy_arp);
+        assert_eq!(unit.proxy_arp_mode.as_deref(), Some("restricted"));
+        assert_eq!(unit.ip_address_owner.as_deref(), Some("SERVICE"));
+        let inet6 = &unit.family_settings[0];
+        assert_eq!(inet6.nd6_max_cache.as_deref(), Some("1000"));
+        assert_eq!(inet6.nd6_stale_time.as_deref(), Some("1200"));
+        assert_eq!(inet6.nd6_new_hold_limit.as_deref(), Some("5"));
+
+        let bare = &ifaces[0].units[1];
+        assert!(bare.proxy_arp);
+        assert_eq!(bare.proxy_arp_mode, None);
+        assert!(!bare.proxy_macip_advertisement && bare.virtual_gateway_esi.is_none());
+
+        let port = &ifaces[1];
+        assert_eq!(port.media_type.as_deref(), Some("fiber"));
+        let ether = port.ether_options.as_ref().unwrap();
+        assert_eq!(ether.mdi_mode.as_deref(), Some("auto"));
+        assert!(ether.no_auto_mdix);
     }
 }

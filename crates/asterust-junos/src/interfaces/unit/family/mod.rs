@@ -53,6 +53,12 @@ pub struct UnitFamily {
     pub destination_udp_port: Option<String>,
     /// The port settings of `family ethernet-switching`; `None` for other families.
     pub ethernet_switching: Option<EthernetSwitching>,
+    /// The `nd6-max-cache` of `family inet6`.
+    pub nd6_max_cache: Option<String>,
+    /// Seconds; the `nd6-stale-time` of `family inet6`.
+    pub nd6_stale_time: Option<String>,
+    /// The `nd6-new-hold-limit` of `family inet6`.
+    pub nd6_new_hold_limit: Option<String>,
 }
 
 pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
@@ -71,6 +77,9 @@ pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
         addresses: parse_addresses(family),
         destination_udp_port: arg_of(family, "destination-udp-port").map(str::to_string),
         ethernet_switching: (name == "ethernet-switching").then(|| parse_ethernet_switching(family)),
+        nd6_max_cache: arg_of(family, "nd6-max-cache").map(str::to_string),
+        nd6_stale_time: arg_of(family, "nd6-stale-time").map(str::to_string),
+        nd6_new_hold_limit: arg_of(family, "nd6-new-hold-limit").map(str::to_string),
     }
 }
 
