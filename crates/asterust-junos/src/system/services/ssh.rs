@@ -4,9 +4,22 @@
 //! # See also
 //!
 //! - [ssh (System Services)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ssh-edit-system.html)
+//! - [moduli](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/moduli-edit-system-services-ssh.html)
 
-use crate::{arg_of, args_of, has_leaf, list_values};
+use crate::{arg_of, args_of, child_block, has_leaf, list_values};
 use asterust::config::ConfigLine;
+
+/// The `moduli` block: how Diffie-Hellman prime moduli are generated for group exchange.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SshModuli {
+    /// `designer` or `safe`, from `type`.
+    pub modulus_type: Option<String>,
+    /// `monthly` or `weekly`.
+    pub refresh: Option<String>,
+    /// Number of moduli to generate.
+    pub count: Option<String>,
+}
 
 /// The `system services ssh` settings; every field is `None` or empty when only `ssh;` is written.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -34,6 +47,7 @@ pub struct SshService {
     pub no_password_authentication: bool,
     pub no_passwords: bool,
     pub no_public_keys: bool,
+    pub moduli: Option<SshModuli>,
 }
 
 pub(super) fn parse_ssh(ssh: &ConfigLine) -> SshService {
@@ -59,6 +73,11 @@ pub(super) fn parse_ssh(ssh: &ConfigLine) -> SshService {
         no_password_authentication: has_leaf(ssh, "no-password-authentication"),
         no_passwords: has_leaf(ssh, "no-passwords"),
         no_public_keys: has_leaf(ssh, "no-public-keys"),
+        moduli: child_block(ssh, "moduli").map(|moduli| SshModuli {
+            modulus_type: arg_of(moduli, "type").map(str::to_string),
+            refresh: arg_of(moduli, "refresh").map(str::to_string),
+            count: arg_of(moduli, "count").map(str::to_string),
+        }),
     }
 }
 
@@ -107,5 +126,22 @@ system {
         assert!(ssh.no_password_authentication);
         assert!(ssh.no_public_keys);
         assert!(!ssh.no_passwords);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax page. See the README "Sources".
+    #[test]
+    fn extracts_ssh_moduli() {
+        let ssh = system(&juniper::parse_braces(
+            "system {\n    services {\n        ssh {\n            moduli {\n                type safe;\n                refresh weekly;\n                count 5;\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .services
+        .unwrap()
+        .ssh
+        .unwrap();
+        let moduli = ssh.moduli.unwrap();
+        assert_eq!(moduli.modulus_type.as_deref(), Some("safe"));
+        assert_eq!(moduli.refresh.as_deref(), Some("weekly"));
+        assert_eq!(moduli.count.as_deref(), Some("5"));
     }
 }

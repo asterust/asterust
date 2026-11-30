@@ -105,11 +105,16 @@ pub use root_authentication::RootAuthentication;
 pub use schema::Schema;
 pub use scripts::{ScriptArgument, ScriptFile, ScriptKind, ScriptOid, Scripts};
 pub use services::{
-    AaclStatisticsProfile, DhcpLocalServer, DhcpLocalServerGroup, FlowTapDtcp, FlowTapDtcpSsh,
-    LocalPolicyDecisionFunction, Netconf, NetconfSsh, OutboundSshClient, OutboundSshServer, RedundancyInterface,
-    ServiceDeployment, ServiceDeploymentServer, Services, SshService, StaticSubscriberGroup, StaticSubscriberProfile,
-    StaticSubscribers, SubscriberManagement, SubscriberRedundancy, WebManagement, WebManagementHttp,
-    WebManagementHttps, XnmClearText, XnmSsl,
+    AaclStatisticsProfile, ConnectionLimits, DhcpLocalServer, DhcpLocalServerGroup, Dns, DnsCacheEntry, DnsDomain,
+    DnsProxy, DnsView, Dnssec, ExtensionService, FlowTapDtcp, FlowTapDtcpSsh, FpcLimit, FtpService, GrpcService,
+    GrpcSsl, HttpServer, HttpServerTls, InbandZtp, Jeb, JebTls, JetNotification, JtreeResourceType,
+    LocalPolicyDecisionFunction, Netconf, NetconfClientIdentity, NetconfDefaultClientIdentity, NetconfHelloMessage,
+    NetconfMonitoring, NetconfSsh, NetconfTls, NetconfYangModules, OutboundHttpsAddress, OutboundHttpsClient,
+    OutboundSshClient, OutboundSshServer, PicLimit, PortLimit, RedundancyInterface, ResourceMonitor, Rest, RestHttp,
+    RestHttps, Reverse, ServiceDeployment, ServiceDeploymentServer, Services, SshModuli, SshService,
+    StaticSubscriberGroup, StaticSubscriberProfile, StaticSubscribers, SubscriberLimit, SubscriberManagement,
+    SubscriberRedundancy, TelnetService, WebManagement, WebManagementHttp, WebManagementHttps,
+    WebManagementVirtualDomain, XnmClearText, XnmSsl,
 };
 pub use static_host_mapping::StaticHostMapping;
 pub use syslog::{Syslog, SyslogArchive, SyslogHost, SyslogRule, SyslogStructuredData, SyslogTarget};

@@ -6,42 +6,82 @@
 //! - [`[edit system]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-system.html)
 
 mod dhcp_local_server;
+mod dns;
+mod extension_service;
 mod flow_tap_dtcp;
+mod ftp;
+mod http_servers;
+mod inband_ztp;
+mod jeb;
+mod limits;
 mod local_policy_decision_function;
 mod netconf;
+mod outbound_https;
 mod outbound_ssh;
+mod resource_monitor;
+mod rest;
+mod reverse;
 mod service_deployment;
 mod ssh;
 mod static_subscribers;
 mod subscriber_management;
+mod telnet;
 mod web_management;
 mod xnm_clear_text;
 mod xnm_ssl;
 
 pub use dhcp_local_server::{DhcpLocalServer, DhcpLocalServerGroup};
+pub use dns::{Dns, DnsCacheEntry, DnsDomain, DnsProxy, DnsView, Dnssec};
+pub use extension_service::{ExtensionService, GrpcService, GrpcSsl, JetNotification};
 pub use flow_tap_dtcp::{FlowTapDtcp, FlowTapDtcpSsh};
+pub use ftp::FtpService;
+pub use http_servers::{HttpServer, HttpServerTls};
+pub use inband_ztp::InbandZtp;
+pub use jeb::{Jeb, JebTls};
+pub use limits::ConnectionLimits;
 pub use local_policy_decision_function::{AaclStatisticsProfile, LocalPolicyDecisionFunction};
-pub use netconf::{Netconf, NetconfSsh};
+pub use netconf::{
+    Netconf, NetconfClientIdentity, NetconfDefaultClientIdentity, NetconfHelloMessage, NetconfMonitoring, NetconfSsh,
+    NetconfTls, NetconfYangModules,
+};
+pub use outbound_https::{OutboundHttpsAddress, OutboundHttpsClient};
 pub use outbound_ssh::{OutboundSshClient, OutboundSshServer};
+pub use resource_monitor::{FpcLimit, JtreeResourceType, PicLimit, PortLimit, ResourceMonitor, SubscriberLimit};
+pub use rest::{Rest, RestHttp, RestHttps};
+pub use reverse::Reverse;
 pub use service_deployment::{ServiceDeployment, ServiceDeploymentServer};
-pub use ssh::SshService;
+pub use ssh::{SshModuli, SshService};
 pub use static_subscribers::{StaticSubscriberGroup, StaticSubscriberProfile, StaticSubscribers};
 pub use subscriber_management::{RedundancyInterface, SubscriberManagement, SubscriberRedundancy};
-pub use web_management::{WebManagement, WebManagementHttp, WebManagementHttps};
+pub use telnet::TelnetService;
+pub use web_management::{WebManagement, WebManagementHttp, WebManagementHttps, WebManagementVirtualDomain};
 pub use xnm_clear_text::XnmClearText;
 pub use xnm_ssl::XnmSsl;
 
 use crate::child_block;
+use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use asterust::config::ConfigLine;
 use dhcp_local_server::parse_dhcp_local_server;
+use dns::parse_dns;
+use extension_service::parse_extension_service;
 use flow_tap_dtcp::parse_flow_tap_dtcp;
+use ftp::parse_ftp;
+use http_servers::parse_http_servers;
+use inband_ztp::parse_inband_ztp;
+use jeb::parse_jeb;
+use limits::parse_limits;
 use local_policy_decision_function::parse_local_policy_decision_function;
 use netconf::parse_netconf;
+use outbound_https::parse_outbound_https;
 use outbound_ssh::parse_outbound_ssh;
+use resource_monitor::parse_resource_monitor;
+use rest::parse_rest;
+use reverse::parse_reverse;
 use service_deployment::parse_service_deployment;
 use ssh::parse_ssh;
 use static_subscribers::parse_static_subscribers;
 use subscriber_management::parse_subscriber_management;
+use telnet::parse_telnet;
 use web_management::parse_web_management;
 use xnm_clear_text::parse_xnm_clear_text;
 use xnm_ssl::parse_xnm_ssl;
@@ -72,6 +112,22 @@ pub struct Services {
     pub local_policy_decision_function: Option<LocalPolicyDecisionFunction>,
     pub flow_tap_dtcp: Option<FlowTapDtcp>,
     pub service_deployment: Option<ServiceDeployment>,
+    pub telnet_service: Option<TelnetService>,
+    pub ftp_service: Option<FtpService>,
+    pub finger: Option<ConnectionLimits>,
+    pub tftp_server: Option<ConnectionLimits>,
+    pub reverse: Option<Reverse>,
+    pub rest: Option<Rest>,
+    /// The servers of `http { servers { ... } }`.
+    pub http_servers: Vec<HttpServer>,
+    pub extension_service: Option<ExtensionService>,
+    pub jeb: Option<Jeb>,
+    pub inband_ztp: Option<InbandZtp>,
+    pub outbound_https: Vec<OutboundHttpsClient>,
+    /// The `traceoptions` of `outbound-ssh`.
+    pub outbound_ssh_traceoptions: Option<Traceoptions>,
+    pub resource_monitor: Option<ResourceMonitor>,
+    pub dns: Option<Dns>,
 }
 
 pub(super) fn parse_services(services: &ConfigLine) -> Services {
@@ -98,6 +154,24 @@ pub(super) fn parse_services(services: &ConfigLine) -> Services {
             .map(parse_local_policy_decision_function),
         flow_tap_dtcp: child_block(services, "flow-tap-dtcp").map(parse_flow_tap_dtcp),
         service_deployment: child_block(services, "service-deployment").map(parse_service_deployment),
+        telnet_service: child_block(services, "telnet").map(parse_telnet),
+        ftp_service: child_block(services, "ftp").map(parse_ftp),
+        finger: child_block(services, "finger").map(parse_limits),
+        tftp_server: child_block(services, "tftp-server").map(parse_limits),
+        reverse: child_block(services, "reverse").map(parse_reverse),
+        rest: child_block(services, "rest").map(parse_rest),
+        http_servers: child_block(services, "http")
+            .map(parse_http_servers)
+            .unwrap_or_default(),
+        extension_service: child_block(services, "extension-service").map(parse_extension_service),
+        jeb: child_block(services, "jeb").map(parse_jeb),
+        inband_ztp: child_block(services, "inband-ztp").map(parse_inband_ztp),
+        outbound_https: child_block(services, "outbound-https")
+            .map(parse_outbound_https)
+            .unwrap_or_default(),
+        outbound_ssh_traceoptions: child_block(services, "outbound-ssh").and_then(parse_traceoptions),
+        resource_monitor: child_block(services, "resource-monitor").map(parse_resource_monitor),
+        dns: child_block(services, "dns").map(parse_dns),
     }
 }
 
