@@ -37,7 +37,8 @@ pub use application_traffic_control::{
     AppQosRule, AppQosRuleSet, ApplicationTrafficControl, RateLimiter, RuleRateLimit,
 };
 pub use buffer::{
-    BufferPartition, DynamicThresholdProfile, PriorityGroupThreshold, SharedBuffer, SharedBufferDirection,
+    BufferPartition, DedicatedBuffer, DedicatedBufferProfile, DynamicThresholdProfile, PriorityGroupThreshold,
+    SharedBuffer, SharedBufferDirection,
 };
 pub use classifier::{Classifier, ClassifierClass, ClassifierEntry};
 pub use code_point_alias::CodePointAlias;
@@ -67,7 +68,9 @@ use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{active_children, has_leaf, list_values, split_keyword, top_level, unquote};
 use application_traffic_control::parse_application_traffic_control;
 use asterust::config::{Config, ConfigLine};
-use buffer::{parse_dynamic_threshold_profiles, parse_shared_buffer};
+use buffer::{
+    parse_dedicated_buffer, parse_dedicated_buffer_profiles, parse_dynamic_threshold_profiles, parse_shared_buffer,
+};
 use classifier::parse_classifiers;
 use code_point_alias::parse_code_point_aliases;
 use congestion_notification::{
@@ -120,6 +123,8 @@ pub struct ClassOfService {
     pub tri_color: bool,
     pub copy_plp_all: bool,
     pub shared_buffer: Option<SharedBuffer>,
+    pub dedicated_buffer: Option<DedicatedBuffer>,
+    pub dedicated_buffer_profiles: Vec<DedicatedBufferProfile>,
     pub dynamic_threshold_profiles: Vec<DynamicThresholdProfile>,
     pub congestion_notification_profiles: Vec<CongestionNotificationProfile>,
     pub drop_congestion_notification: Option<DropCongestionNotification>,
@@ -203,6 +208,8 @@ pub fn class_of_service(config: &Config) -> Option<ClassOfService> {
         tri_color: has_leaf(cos, "tri-color"),
         copy_plp_all: has_leaf(cos, "copy-plp-all"),
         shared_buffer: parse_shared_buffer(cos),
+        dedicated_buffer: parse_dedicated_buffer(cos),
+        dedicated_buffer_profiles: parse_dedicated_buffer_profiles(cos),
         dynamic_threshold_profiles: parse_dynamic_threshold_profiles(cos),
         congestion_notification_profiles: parse_congestion_notification_profiles(cos),
         drop_congestion_notification: parse_drop_congestion_notification(cos),

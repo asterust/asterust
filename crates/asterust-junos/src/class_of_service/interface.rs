@@ -67,6 +67,9 @@ pub struct CosSettings {
     pub congestion_notification_profile: Option<String>,
     pub dedicated_buffer_profile: Option<String>,
     pub virtual_channel_group: Option<String>,
+    pub dynamic_threshold_profile: Option<String>,
+    /// `drop-congestion-notification`: generate DCN-trimmed packets in case of congestion.
+    pub drop_congestion_notification: bool,
     /// The `classifiers` of `multi-destination`.
     pub multi_destination_classifiers: Vec<AppliedMapping>,
 }
@@ -161,6 +164,8 @@ fn parse_settings(line: &ConfigLine) -> CosSettings {
         congestion_notification_profile: field("congestion-notification-profile"),
         dedicated_buffer_profile: field("dedicated-buffer-profile"),
         virtual_channel_group: field("virtual-channel-group"),
+        dynamic_threshold_profile: field("dynamic-threshold-profile"),
+        drop_congestion_notification: has_leaf(line, "drop-congestion-notification"),
         multi_destination_classifiers: parse_multi_destination(line),
     }
 }

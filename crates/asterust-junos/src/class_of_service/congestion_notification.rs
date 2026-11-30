@@ -18,6 +18,8 @@ pub struct NotificationInput {
     /// `dscp` or `ieee-802.1`.
     pub kind: String,
     pub code_points: Vec<String>,
+    /// `pfc` is configured for the code points.
+    pub pfc: bool,
     /// The `mru` of `pfc`.
     pub pfc_mru: Option<String>,
     pub xon: Option<String>,
@@ -85,6 +87,7 @@ fn parse_input(block: &ConfigLine) -> Vec<NotificationInput> {
                 .map(|entry| NotificationInput {
                     kind: kind.text.clone(),
                     code_points: code_points(entry),
+                    pfc: child_block(entry, "pfc").is_some(),
                     pfc_mru: child_block(entry, "pfc")
                         .and_then(|pfc| arg_of(pfc, "mru"))
                         .map(str::to_string),
@@ -148,7 +151,8 @@ pub(super) fn parse_mpls_ecn_map(cos: &ConfigLine) -> Vec<MplsEcnEntry> {
             ecn_capable_exp: exp.to_string(),
             congestion_experienced_exp: words(entry, 0)
                 .windows(2)
-                .find(|pair| pair[0] == "congestion-experienced-exp-value")
+                // The CLI Reference writes `congestion-experienced-exp-value`; the guide writes `congestion-experienced-exp`.
+                .find(|pair| pair[0] == "congestion-experienced-exp" || pair[0] == "congestion-experienced-exp-value")
                 .map(|pair| pair[1].to_string()),
         })
         .collect()
@@ -256,5 +260,148 @@ class-of-service {
         assert_eq!(cos.mpls_ecn_map.len(), 1);
         assert_eq!(cos.mpls_ecn_map[0].ecn_capable_exp, "2");
         assert_eq!(cos.mpls_ecn_map[0].congestion_experienced_exp.as_deref(), Some("3"));
+    }
+
+    // The `class-of-service` statements of Example: Configuring CoS PFC for FCoE Traffic, Data Center Quantized
+    // Congestion Notification (DCQCN), ECN Support on MPLS Networks and Drop Congestion Notification (DCN) (Traffic
+    // Management User Guide for QFX Series Switches and EX4600 Switches), written in brace form; see the README
+    // "Sources".
+    const DOC_FCOE_PFC: &str = r#"
+class-of-service {
+    classifiers {
+        ieee-802.1 fcoe-classifier {
+            forwarding-class fcoe {
+                loss-priority low code-points 011;
+            }
+        }
+    }
+    congestion-notification-profile fcoe-cnp {
+        input {
+            ieee-802.1 {
+                code-point 011 {
+                    pfc {
+                        mru 2240;
+                    }
+                }
+            }
+            cable-length 100;
+        }
+    }
+    interfaces {
+        xe-0/0/31 {
+            congestion-notification-profile fcoe-cnp;
+            unit 0 {
+                classifiers {
+                    ieee-802.1 fcoe-classifier;
+                }
+            }
+        }
+    }
+}
+"#;
+
+    const DOC_DCQCN: &str = r#"
+class-of-service {
+    congestion-notification-profile cnp {
+        input {
+            dscp {
+                code-point 011010 {
+                    pfc;
+                }
+            }
+        }
+        output {
+            ieee-802.1 {
+                code-point 011 {
+                    flow-control-queue 4;
+                }
+            }
+        }
+    }
+    interfaces {
+        et-* {
+            congestion-notification-profile cnp;
+        }
+    }
+}
+"#;
+
+    const DOC_MPLS_ECN: &str = r#"
+class-of-service {
+    mpls-ecn-map {
+        ecn-capable-exp 6 {
+            congestion-experienced-exp 7;
+        }
+        ecn-capable-exp 5 {
+            congestion-experienced-exp 4;
+        }
+    }
+}
+"#;
+
+    const DOC_DCN: &str = r#"
+class-of-service {
+    drop-congestion-notification {
+        forwarding-class dcn;
+        udp-port 13742;
+    }
+    interfaces {
+        et-0/0/0 {
+            drop-congestion-notification;
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_fcoe_profile() {
+        let cos = class_of_service(&juniper::parse_braces(DOC_FCOE_PFC)).unwrap();
+        let profile = &cos.congestion_notification_profiles[0];
+        assert_eq!(profile.name, "fcoe-cnp");
+        assert_eq!(profile.cable_length.as_deref(), Some("100"));
+        let input = &profile.input[0];
+        assert_eq!(input.kind, "ieee-802.1");
+        assert_eq!(input.code_points, ["011"]);
+        assert!(input.pfc);
+        assert_eq!(input.pfc_mru.as_deref(), Some("2240"));
+        let interface = &cos.interfaces[0];
+        assert_eq!(
+            interface.settings.congestion_notification_profile.as_deref(),
+            Some("fcoe-cnp")
+        );
+        assert_eq!(interface.units[0].settings.classifiers[0].name, "fcoe-classifier");
+    }
+
+    #[test]
+    fn reads_the_guide_dcqcn_profile() {
+        let cos = class_of_service(&juniper::parse_braces(DOC_DCQCN)).unwrap();
+        let profile = &cos.congestion_notification_profiles[0];
+        assert_eq!(profile.input[0].kind, "dscp");
+        assert_eq!(profile.input[0].code_points, ["011010"]);
+        assert!(profile.input[0].pfc && profile.input[0].pfc_mru.is_none());
+        assert_eq!(profile.output[0].code_points, ["011"]);
+        assert_eq!(profile.output[0].flow_control_queues, ["4"]);
+        assert_eq!(cos.interfaces[0].name, "et-*");
+    }
+
+    #[test]
+    fn reads_the_guide_mpls_ecn_map() {
+        let map = class_of_service(&juniper::parse_braces(DOC_MPLS_ECN))
+            .unwrap()
+            .mpls_ecn_map;
+        assert_eq!(map.len(), 2);
+        assert_eq!(map[0].ecn_capable_exp, "6");
+        assert_eq!(map[0].congestion_experienced_exp.as_deref(), Some("7"));
+        assert_eq!(map[1].congestion_experienced_exp.as_deref(), Some("4"));
+    }
+
+    #[test]
+    fn reads_the_guide_drop_congestion_notification() {
+        let cos = class_of_service(&juniper::parse_braces(DOC_DCN)).unwrap();
+        let drop = cos.drop_congestion_notification.unwrap();
+        assert_eq!(drop.forwarding_class.as_deref(), Some("dcn"));
+        assert_eq!(drop.udp_port.as_deref(), Some("13742"));
+        assert_eq!(drop.trimmable_dscp, None);
+        assert!(cos.interfaces[0].settings.drop_congestion_notification);
     }
 }

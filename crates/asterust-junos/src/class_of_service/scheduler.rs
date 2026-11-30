@@ -276,4 +276,33 @@ class-of-service {
         assert!(!bulk.explicit_congestion_notification);
         assert!(bulk.excess_priority.is_empty());
     }
+
+    // The `schedulers` of Latency-Based ECN (Traffic Management User Guide for QFX Series Switches and EX4600
+    // Switches), with the scheduler map and forwarding class it uses; see the README "Sources".
+    const DOC_LATENCY_ECN: &str = r#"
+class-of-service {
+    forwarding-classes {
+        class fc1 queue-num 0;
+    }
+    schedulers {
+        sched1 {
+            latency-ecn threshold 50000;
+        }
+    }
+    scheduler-maps {
+        smap1 {
+            forwarding-class fc1 scheduler sched1;
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_latency_ecn() {
+        let cos = class_of_service(&juniper::parse_braces(DOC_LATENCY_ECN)).unwrap();
+        assert_eq!(cos.forwarding_classes[0].name, "fc1");
+        assert_eq!(cos.forwarding_classes[0].queue.as_deref(), Some("0"));
+        assert_eq!(cos.schedulers[0].latency_ecn_threshold.as_deref(), Some("50000"));
+        assert_eq!(cos.scheduler_maps[0].entries[0].scheduler.as_deref(), Some("sched1"));
+    }
 }
