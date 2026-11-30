@@ -103,6 +103,16 @@ firewall {
         }
     }
 }
+class-of-service {
+    forwarding-classes {
+        queue 0 best-effort;
+    }
+    scheduler-maps {
+        EDGE {
+            forwarding-class best-effort scheduler BE;
+        }
+    }
+}
 "#;
 
 #[test]
@@ -125,6 +135,9 @@ fn extracts_every_supported_view_from_one_config() {
     assert_eq!(policies.policy_statements[0].name, "EXPORT-LOOPBACK");
     assert_eq!(policies.communities[0].members, ["65000:100"]);
     assert_eq!(device.firewall.unwrap().filters[0].name, "PROTECT-RE");
+    let cos = device.class_of_service.unwrap();
+    assert_eq!(cos.forwarding_classes[0].name, "best-effort");
+    assert_eq!(cos.scheduler_maps[0].entries[0].scheduler.as_deref(), Some("BE"));
     let system = device.system.unwrap();
     assert_eq!(system.host_name.as_deref(), Some("pe1"));
     assert_eq!(system.domain_name.as_deref(), Some("example.net"));
@@ -143,5 +156,5 @@ fn usable_through_the_device_trait() {
     fn block_count<D: Device>(text: &str) -> usize {
         D::parse(text).config().get_block_count()
     }
-    assert_eq!(block_count::<JunosDevice>(CONFIG), 7);
+    assert_eq!(block_count::<JunosDevice>(CONFIG), 8);
 }

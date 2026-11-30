@@ -46,7 +46,7 @@ if let Some(bgp) = &device.protocols.bgp {
 ```
 
 Unlike the Cisco crates, `JunosDevice` reads every view once and exposes it as a field that mirrors the configuration
-hierarchy: `device.protocols.bgp`, `device.protocols.ospf`, `device.system`, `device.routing_options`. A protocol or
+hierarchy: `device.protocols.bgp`, `device.protocols.ospf`, `device.system`, `device.routing_options`, `device.class_of_service`. A protocol or
 block that is not configured is `None`, and the views read from named top-level blocks rather than one struct per block.
 `JunosDevice` also implements `asterust::device::Device`.
 
