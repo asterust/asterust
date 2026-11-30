@@ -5,7 +5,7 @@
 //!
 //! - [community (Policy Options)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/community-edit-policy-options.html)
 
-use crate::{active_children, list_values, split_keyword, split_name};
+use crate::{active_children, has_leaf, list_values, split_keyword, split_name};
 use asterust::config::ConfigLine;
 
 /// A `community <name> members ...`, which may be a standard, extended or large community.
@@ -15,6 +15,8 @@ pub struct Community {
     pub name: String,
     pub members: Vec<String>,
     pub invert_match: bool,
+    /// `dynamic-db`: the community is read from the dynamic database.
+    pub dynamic_db: bool,
 }
 
 /// A `community` statement written either on one line (`community X members 1:1;`) or as a block.
@@ -29,6 +31,7 @@ pub(super) fn parse_community(line: &ConfigLine) -> Option<Community> {
             Vec::new()
         },
         invert_match: false,
+        dynamic_db: has_leaf(line, "dynamic-db"),
     };
     for child in active_children(line) {
         if let Some(members) = child.arg("members") {

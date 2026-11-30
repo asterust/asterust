@@ -12,7 +12,8 @@ pub use term::{
     PolicySrv6Action, PolicyTerm, RouteFilter, ValidationDatabaseInstance, ValidationDatabaseMatch,
 };
 
-use crate::{active_children, named_children};
+use super::defaults::{parse_defaults, PolicyDefaults};
+use crate::{active_children, has_leaf, named_children};
 use asterust::config::ConfigLine;
 use term::parse_term;
 
@@ -22,6 +23,10 @@ use term::parse_term;
 pub struct PolicyStatement {
     pub name: String,
     pub terms: Vec<PolicyTerm>,
+    /// The statement's own `defaults`.
+    pub defaults: Option<PolicyDefaults>,
+    /// `dynamic-db`: the policy is read from the dynamic database.
+    pub dynamic_db: bool,
 }
 
 pub(super) fn parse_policy(name: &str, line: &ConfigLine) -> PolicyStatement {
@@ -39,5 +44,7 @@ pub(super) fn parse_policy(name: &str, line: &ConfigLine) -> PolicyStatement {
     PolicyStatement {
         name: name.to_string(),
         terms,
+        defaults: parse_defaults(line),
+        dynamic_db: has_leaf(line, "dynamic-db"),
     }
 }
