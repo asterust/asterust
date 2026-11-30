@@ -24,7 +24,7 @@ mod otn_options;
 mod tca;
 mod unit;
 
-pub use aggregated_ether_options::{AggregatedEtherOptions, BfdDamping, BfdLivenessDetection, Lacp};
+pub use aggregated_ether_options::{AggregatedEtherOptions, BfdDamping, BfdLivenessDetection, Lacp, McAe, McAeEvents};
 pub use auto_configure::{AutoConfigure, AutoConfigureProfile, AutoConfigureRanges};
 pub use esi::{Esi, EsiAutoDerive, EsiDfElectionType, EsiDfGranularity, EsiPreference, EsiSystemMac};
 pub use ether_options::{EtherOptions, Ieee8023ad};
@@ -35,8 +35,8 @@ pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, Preem
 pub use tca::Tca;
 pub use unit::{
     AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit,
-    RpfCheck, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VlanMap, VlanTags, VrrpGroup,
-    VrrpInheritFrom, VrrpTrack,
+    RpfCheck, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VirtualGatewayEsi, VlanMap,
+    VlanTags, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, top_level};
@@ -64,6 +64,8 @@ pub struct Interface {
     pub speed: Option<String>,
     /// Physical encapsulation, e.g. `"flexible-ethernet-services"`.
     pub encapsulation: Option<String>,
+    /// `"copper"` or `"fiber"`, for a dual-purpose uplink port.
+    pub media_type: Option<String>,
     pub vlan_tagging: bool,
     pub flexible_vlan_tagging: bool,
     pub native_vlan_id: Option<String>,
@@ -112,6 +114,7 @@ fn parse_interface(line: &ConfigLine) -> Interface {
         mtu: arg_of(line, "mtu").map(str::to_string),
         speed: arg_of(line, "speed").map(str::to_string),
         encapsulation: arg_of(line, "encapsulation").map(str::to_string),
+        media_type: arg_of(line, "media-type").map(str::to_string),
         vlan_tagging: has_leaf(line, "vlan-tagging"),
         flexible_vlan_tagging: has_leaf(line, "flexible-vlan-tagging"),
         native_vlan_id: arg_of(line, "native-vlan-id").map(str::to_string),

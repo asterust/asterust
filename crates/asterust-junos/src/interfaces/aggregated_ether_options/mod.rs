@@ -9,20 +9,24 @@
 
 mod bfd_liveness_detection;
 mod lacp;
+mod mc_ae;
 
 pub use bfd_liveness_detection::{BfdDamping, BfdLivenessDetection};
 pub use lacp::Lacp;
+pub use mc_ae::{McAe, McAeEvents};
 
 use crate::{arg_of, child_block, toggle};
 use asterust::config::ConfigLine;
 use bfd_liveness_detection::parse_bfd_liveness_detection;
 use lacp::parse_lacp;
+use mc_ae::parse_mc_ae;
 
 /// The `aggregated-ether-options` of an aggregated Ethernet interface.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct AggregatedEtherOptions {
     pub lacp: Option<Lacp>,
+    pub mc_ae: Option<McAe>,
     pub bfd_liveness_detection: Option<BfdLivenessDetection>,
     /// e.g. `"10g"` or `"mixed"`.
     pub link_speed: Option<String>,
@@ -38,6 +42,7 @@ pub struct AggregatedEtherOptions {
 pub(super) fn parse_aggregated_ether_options(options: &ConfigLine) -> AggregatedEtherOptions {
     AggregatedEtherOptions {
         lacp: child_block(options, "lacp").map(parse_lacp),
+        mc_ae: child_block(options, "mc-ae").map(parse_mc_ae),
         bfd_liveness_detection: child_block(options, "bfd-liveness-detection").map(parse_bfd_liveness_detection),
         link_speed: arg_of(options, "link-speed").map(str::to_string),
         minimum_links: arg_of(options, "minimum-links").map(str::to_string),

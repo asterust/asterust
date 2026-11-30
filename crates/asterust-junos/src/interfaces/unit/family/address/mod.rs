@@ -44,6 +44,8 @@ pub struct UnitAddress {
     pub broadcast: Option<String>,
     pub arps: Vec<AddressArp>,
     pub vrrp_groups: Vec<VrrpGroup>,
+    /// The `virtual-gateway-address` of an IRB address.
+    pub virtual_gateway_address: Option<String>,
 }
 
 pub(super) fn parse_addresses(family: &ConfigLine) -> Vec<UnitAddress> {
@@ -75,6 +77,7 @@ fn parse_address(line: &ConfigLine, arg: &str) -> UnitAddress {
             .map(parse_arp)
             .collect(),
         vrrp_groups: parse_vrrp_groups(line),
+        virtual_gateway_address: value("virtual-gateway-address"),
     }
 }
 

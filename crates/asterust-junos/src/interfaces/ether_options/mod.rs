@@ -21,7 +21,7 @@ mod ieee_802_3ad;
 
 pub use ieee_802_3ad::Ieee8023ad;
 
-use crate::{arg_of, child_block, statement_words, toggle, value_after};
+use crate::{arg_of, child_block, has_leaf, statement_words, toggle, value_after};
 use asterust::config::ConfigLine;
 use ieee_802_3ad::parse_ieee_802_3ad;
 
@@ -46,6 +46,8 @@ pub struct EtherOptions {
     pub fec: Option<String>,
     /// The bundle this interface is a member of; the statement is `802.3ad`.
     pub ieee_802_3ad: Option<Ieee8023ad>,
+    pub mdi_mode: Option<String>,
+    pub no_auto_mdix: bool,
 }
 
 pub(super) fn parse_ether_options(interface: &ConfigLine) -> Option<EtherOptions> {
@@ -64,6 +66,8 @@ pub(super) fn parse_ether_options(interface: &ConfigLine) -> Option<EtherOptions
         link_mode: arg_of(options, "link-mode").map(str::to_string),
         fec: arg_of(options, "fec").map(str::to_string),
         ieee_802_3ad: parse_ieee_802_3ad(options),
+        mdi_mode: arg_of(options, "mdi-mode").map(str::to_string),
+        no_auto_mdix: has_leaf(options, "no-auto-mdix"),
     })
 }
 
