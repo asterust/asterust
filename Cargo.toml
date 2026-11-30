@@ -3,6 +3,8 @@ name = "asterust"
 version = "0.2.9"
 edition = "2021"
 description = "Vendor-aware hierarchical configuration parsing for network device CLI output (Cisco-style indentation, Juniper-style braces)."
+keywords = ["config", "parser", "network", "cisco", "juniper"]
+categories = ["parser-implementations", "config"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/asterust/asterust"
 
