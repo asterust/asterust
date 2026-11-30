@@ -26,6 +26,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `policy_options` | `policy-options` |
 | `class_of_service` | `class-of-service` |
 | `firewall` | `firewall` |
+| `services::rpm::twamp` | `services rpm twamp` |
 | `system` | `system` |
 
 The statements each module reads are listed in [docs/modules.md](https://github.com/asterust/asterust/blob/main/crates/asterust-junos/docs/modules.md).
