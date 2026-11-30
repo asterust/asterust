@@ -5,7 +5,7 @@
 //!
 //! - [prefix-list](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/prefix-list-edit-policy-options.html)
 
-use crate::{active_children, unquote};
+use crate::{active_children, has_leaf, unquote};
 use asterust::config::ConfigLine;
 
 /// A `prefix-list <name>`.
@@ -15,6 +15,8 @@ pub struct PrefixList {
     pub name: String,
     pub prefixes: Vec<String>,
     pub apply_path: Option<String>,
+    /// `dynamic-db`: the list is read from the dynamic database.
+    pub dynamic_db: bool,
 }
 
 pub(super) fn parse_prefix_list(name: &str, line: &ConfigLine) -> PrefixList {
@@ -22,6 +24,7 @@ pub(super) fn parse_prefix_list(name: &str, line: &ConfigLine) -> PrefixList {
         name: name.to_string(),
         prefixes: Vec::new(),
         apply_path: None,
+        dynamic_db: has_leaf(line, "dynamic-db"),
     };
     for child in active_children(line) {
         if let Some(path) = child.arg("apply-path") {

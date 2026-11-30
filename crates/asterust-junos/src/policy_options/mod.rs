@@ -5,16 +5,28 @@
 //!
 //! - [`[edit policy-options]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-policy-options.html)
 
+mod as_list;
 mod as_path;
 mod as_path_group;
 mod community;
+mod condition;
+mod damping;
+mod defaults;
+mod filter_list;
+mod lists;
 mod policy_statement;
 mod prefix_list;
 mod resolution_map;
 
+pub use as_list::AsList;
 pub use as_path::AsPath;
 pub use as_path_group::AsPathGroup;
 pub use community::Community;
+pub use condition::{IfRouteExists, IfRouteExistsFamily, PolicyCondition};
+pub use damping::Damping;
+pub use defaults::PolicyDefaults;
+pub use filter_list::RouteFilterList;
+pub use lists::{MacList, RibList};
 pub use policy_statement::{
     CommunityAction, CommunityOperation, PolicyAction, PolicyActions, PolicyConditions, PolicyPrefixSegment,
     PolicySrv6Action, PolicyStatement, PolicyTerm, RouteFilter, ValidationDatabaseInstance, ValidationDatabaseMatch,
@@ -23,10 +35,16 @@ pub use prefix_list::PrefixList;
 pub use resolution_map::ResolutionMap;
 
 use crate::{active_children, named_children, top_level};
+use as_list::parse_as_list;
 use as_path::parse_as_path;
 use as_path_group::parse_as_path_group;
 use asterust::config::Config;
 use community::parse_community;
+use condition::parse_condition;
+use damping::parse_damping;
+use defaults::parse_defaults;
+use filter_list::parse_filter_list;
+use lists::{parse_mac_list, parse_rib_list};
 use policy_statement::parse_policy;
 use prefix_list::parse_prefix_list;
 use resolution_map::parse_resolution_map;
@@ -41,6 +59,14 @@ pub struct PolicyOptions {
     pub as_paths: Vec<AsPath>,
     pub as_path_groups: Vec<AsPathGroup>,
     pub resolution_maps: Vec<ResolutionMap>,
+    pub dampings: Vec<Damping>,
+    pub conditions: Vec<PolicyCondition>,
+    pub route_filter_lists: Vec<RouteFilterList>,
+    pub source_address_filter_lists: Vec<RouteFilterList>,
+    pub as_lists: Vec<AsList>,
+    pub mac_lists: Vec<MacList>,
+    pub rib_lists: Vec<RibList>,
+    pub defaults: Option<PolicyDefaults>,
 }
 
 /// Returns the top-level `policy-options` block, or `None` if there is none.
@@ -73,6 +99,24 @@ pub fn policy_options(config: &Config) -> Option<PolicyOptions> {
         resolution_maps: named_children(root, "resolution-map")
             .map(|(name, line)| parse_resolution_map(name, line))
             .collect(),
+        dampings: active_children(root).filter_map(parse_damping).collect(),
+        conditions: named_children(root, "condition")
+            .map(|(name, line)| parse_condition(name, line))
+            .collect(),
+        route_filter_lists: named_children(root, "route-filter-list")
+            .map(|(name, line)| parse_filter_list(name, line))
+            .collect(),
+        source_address_filter_lists: named_children(root, "source-address-filter-list")
+            .map(|(name, line)| parse_filter_list(name, line))
+            .collect(),
+        as_lists: active_children(root).filter_map(parse_as_list).collect(),
+        mac_lists: named_children(root, "mac-list")
+            .map(|(name, line)| parse_mac_list(name, line))
+            .collect(),
+        rib_lists: named_children(root, "rib-list")
+            .map(|(name, line)| parse_rib_list(name, line))
+            .collect(),
+        defaults: parse_defaults(root),
     })
 }
 
@@ -445,5 +489,29 @@ policy-options {
         assert_eq!(bare.sid_type, None);
 
         assert_eq!(options.resolution_maps[0].modes, ["color-only", "ip-color"]);
+    }
+
+    // Adapted from the Routing Policies, Firewall Filters, and Traffic Policers User Guide, Understanding the Dynamic
+    // Database: the policies and prefix list that refer to the dynamic database; see the README "Sources".
+    #[test]
+    fn reads_the_guide_dynamic_db() {
+        let options = parse(
+            "policy-options {\n    policy-statement dyn_policy1 {\n        dynamic-db;\n    }\n    policy-statement plain {\n        then accept;\n    }\n    prefix-list pl2 {\n        dynamic-db;\n    }\n}\n",
+        );
+        assert!(options.policy_statements[0].dynamic_db);
+        assert!(options.policy_statements[0].terms.is_empty());
+        assert!(!options.policy_statements[1].dynamic_db);
+        assert!(options.prefix_lists[0].dynamic_db);
+    }
+
+    // Not from documentation: `dynamic-db` on the other definitions, from the dynamic-db CLI Reference page.
+    #[test]
+    fn reads_dynamic_db_on_paths_and_communities() {
+        let options = parse(
+            "policy-options {\n    as-path P {\n        dynamic-db;\n    }\n    as-path-group G {\n        dynamic-db;\n    }\n    community C {\n        dynamic-db;\n    }\n}\n",
+        );
+        assert!(options.as_paths[0].dynamic_db);
+        assert!(options.as_path_groups[0].dynamic_db);
+        assert!(options.communities[0].dynamic_db);
     }
 }

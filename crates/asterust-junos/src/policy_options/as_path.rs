@@ -5,7 +5,7 @@
 //!
 //! - [as-path (Policy Options)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/as-path-edit-policy-options.html)
 
-use crate::{split_name, unquote};
+use crate::{has_leaf, split_name, unquote};
 use asterust::config::ConfigLine;
 
 /// An `as-path <name> <regular-expression>`.
@@ -14,6 +14,8 @@ use asterust::config::ConfigLine;
 pub struct AsPath {
     pub name: String,
     pub regex: String,
+    /// `dynamic-db`: the path is read from the dynamic database.
+    pub dynamic_db: bool,
 }
 
 pub(super) fn parse_as_path(line: &ConfigLine) -> Option<AsPath> {
@@ -21,5 +23,6 @@ pub(super) fn parse_as_path(line: &ConfigLine) -> Option<AsPath> {
     Some(AsPath {
         name: name.to_string(),
         regex: unquote(regex).to_string(),
+        dynamic_db: has_leaf(line, "dynamic-db"),
     })
 }
