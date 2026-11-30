@@ -9,6 +9,7 @@
 //! - [vlan-id-list (Interface in Bridge Domain)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-list-edit-interfaces.html)
 
 mod address;
+mod ethernet_switching;
 mod filter;
 mod policer;
 mod rpf_check;
@@ -17,6 +18,7 @@ mod sampling;
 pub use address::{
     AddressArp, BandwidthThreshold, TrackedInterface, TrackedRoute, UnitAddress, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
+pub use ethernet_switching::EthernetSwitching;
 pub use filter::FamilyFilter;
 pub use policer::FamilyPolicer;
 pub use rpf_check::RpfCheck;
@@ -25,6 +27,7 @@ pub use sampling::FamilySampling;
 use crate::{arg_of, args_of, list_values};
 use address::parse_addresses;
 use asterust::config::ConfigLine;
+use ethernet_switching::parse_ethernet_switching;
 use filter::parse_filter;
 use policer::parse_policer;
 use rpf_check::parse_rpf_check;
@@ -48,6 +51,8 @@ pub struct UnitFamily {
     pub addresses: Vec<UnitAddress>,
     /// `destination-udp-port` of a family on a UDP tunnel such as `fti`.
     pub destination_udp_port: Option<String>,
+    /// The port settings of `family ethernet-switching`; `None` for other families.
+    pub ethernet_switching: Option<EthernetSwitching>,
 }
 
 pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
@@ -65,6 +70,7 @@ pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
             .collect(),
         addresses: parse_addresses(family),
         destination_udp_port: arg_of(family, "destination-udp-port").map(str::to_string),
+        ethernet_switching: (name == "ethernet-switching").then(|| parse_ethernet_switching(family)),
     }
 }
 

@@ -15,6 +15,7 @@
 
 mod aggregated_ether_options;
 mod auto_configure;
+mod esi;
 mod ether_options;
 mod hold_time;
 mod link_degrade_monitor;
@@ -25,6 +26,7 @@ mod unit;
 
 pub use aggregated_ether_options::{AggregatedEtherOptions, BfdDamping, BfdLivenessDetection, Lacp};
 pub use auto_configure::{AutoConfigure, AutoConfigureProfile, AutoConfigureRanges};
+pub use esi::{Esi, EsiAutoDerive, EsiDfElectionType, EsiDfGranularity, EsiPreference, EsiSystemMac};
 pub use ether_options::{EtherOptions, Ieee8023ad};
 pub use hold_time::HoldTime;
 pub use link_degrade_monitor::{LinkDegradeMonitor, LinkDegradeThresholds};
@@ -32,15 +34,16 @@ pub use optics_options::{OpticsApplication, OpticsLowLight, OpticsOptions};
 pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, PreemptiveFastReroute, SignalDegrade};
 pub use tca::Tca;
 pub use unit::{
-    AddressArp, BandwidthThreshold, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit, RpfCheck,
-    TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VlanMap, VlanTags, VrrpGroup, VrrpInheritFrom,
-    VrrpTrack,
+    AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit,
+    RpfCheck, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VlanMap, VlanTags, VrrpGroup,
+    VrrpInheritFrom, VrrpTrack,
 };
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, top_level};
 use aggregated_ether_options::parse_aggregated_ether_options;
 use asterust::config::{Config, ConfigLine};
 use auto_configure::parse_auto_configure;
+use esi::parse_esi;
 use ether_options::parse_ether_options;
 use hold_time::parse_hold_time;
 use link_degrade_monitor::parse_link_degrade_monitor;
@@ -73,6 +76,7 @@ pub struct Interface {
     pub optics_options: Option<OpticsOptions>,
     pub otn_options: Option<OtnOptions>,
     pub link_degrade_monitor: Option<LinkDegradeMonitor>,
+    pub esi: Option<Esi>,
     pub units: Vec<InterfaceUnit>,
 }
 
@@ -120,6 +124,7 @@ fn parse_interface(line: &ConfigLine) -> Interface {
         optics_options: child_block(line, "optics-options").map(parse_optics_options),
         otn_options: child_block(line, "otn-options").map(parse_otn_options),
         link_degrade_monitor: child_block(line, "link-degrade-monitor").map(parse_link_degrade_monitor),
+        esi: parse_esi(line),
         units: named_children(line, "unit")
             .map(|(number, unit)| parse_unit(number, unit))
             .collect(),

@@ -20,13 +20,30 @@ pub struct FamilyFilter {
 }
 
 pub(super) fn parse_filter(family: &ConfigLine) -> Option<FamilyFilter> {
-    let filter = child_block(family, "filter")?;
-    let list = |keyword: &str| args_of(filter, keyword).into_iter().flat_map(list_values).collect();
-    Some(FamilyFilter {
-        group: arg_of(filter, "group").map(str::to_string),
-        input: arg_of(filter, "input").map(str::to_string),
-        output: arg_of(filter, "output").map(str::to_string),
-        input_list: list("input-list"),
-        output_list: list("output-list"),
-    })
+    let block = child_block(family, "filter");
+    // The older `filter input <name>;` and `filter output <name>;` form.
+    let inline = args_of(family, "filter");
+    if block.is_none() && inline.is_empty() {
+        return None;
+    }
+    let mut filter = FamilyFilter::default();
+    if let Some(block) = block {
+        let list = |keyword: &str| args_of(block, keyword).into_iter().flat_map(list_values).collect();
+        filter = FamilyFilter {
+            group: arg_of(block, "group").map(str::to_string),
+            input: arg_of(block, "input").map(str::to_string),
+            output: arg_of(block, "output").map(str::to_string),
+            input_list: list("input-list"),
+            output_list: list("output-list"),
+        };
+    }
+    for statement in inline {
+        let (direction, name) = statement.split_once(' ').unwrap_or((statement, ""));
+        match direction {
+            "input" => filter.input = Some(name.trim().to_string()),
+            "output" => filter.output = Some(name.trim().to_string()),
+            _ => {}
+        }
+    }
+    Some(filter)
 }
