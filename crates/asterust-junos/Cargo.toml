@@ -1,6 +1,6 @@
 [package]
 name = "asterust-junos"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 description = "Typed Juniper JunOS config views (interfaces, protocols, routing instances and options, policy options, firewall filters, class of service, system, services) extracted from an asterust config tree."
 license = "MIT OR Apache-2.0"
@@ -15,4 +15,4 @@ name = "asterust_junos"
 secrets = []
 
 [dependencies]
-asterust = { path = "../..", version = "0.2.8" }
+asterust = { path = "../..", version = "0.2.9" }
