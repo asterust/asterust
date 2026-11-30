@@ -4,9 +4,18 @@
 //! # See also
 //!
 //! - [web-management (System Services)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/web-management-edit-system.html)
+//! - [https (Web Management)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/https-edit-system.html)
 
-use crate::{arg_of, args_of, child_block, has_leaf, list_values, statement_words, value_after};
+use crate::{arg_of, args_of, child_block, has_leaf, list_values, named_children, statement_words, value_after};
 use asterust::config::ConfigLine;
+
+/// A `virtual-domain <name>` of the `web-management https` block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WebManagementVirtualDomain {
+    pub name: String,
+    pub pki_local_certificate: Option<String>,
+}
 
 /// The `web-management http` block.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +34,7 @@ pub struct WebManagementHttps {
     pub local_certificate: Option<String>,
     pub pki_local_certificate: Option<String>,
     pub system_generated_certificate: bool,
+    pub virtual_domains: Vec<WebManagementVirtualDomain>,
 }
 
 /// The `system services web-management` settings.
@@ -57,6 +67,12 @@ pub(super) fn parse_web_management(web: &ConfigLine) -> WebManagement {
             local_certificate: arg_of(https, "local-certificate").map(str::to_string),
             pki_local_certificate: arg_of(https, "pki-local-certificate").map(str::to_string),
             system_generated_certificate: has_leaf(https, "system-generated-certificate"),
+            virtual_domains: named_children(https, "virtual-domain")
+                .map(|(name, domain)| WebManagementVirtualDomain {
+                    name: name.to_string(),
+                    pki_local_certificate: arg_of(domain, "pki-local-certificate").map(str::to_string),
+                })
+                .collect(),
         }),
         management_url: arg_of(web, "management-url").map(str::to_string),
         session_idle_timeout: session.and_then(|s| arg_of(s, "idle-timeout")).map(str::to_string),
@@ -133,5 +149,27 @@ system {
         assert!(web.https.unwrap().system_generated_certificate);
         assert!(web.http.is_none());
         assert_eq!(web.control_max_threads, None);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax page. See the README "Sources".
+    #[test]
+    fn extracts_https_virtual_domains() {
+        let https = system(&juniper::parse_braces(
+            "system {\n    services {\n        web-management {\n            https {\n                virtual-domain portal {\n                    pki-local-certificate portal-cert;\n                }\n                virtual-domain bare;\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .services
+        .unwrap()
+        .web_management
+        .unwrap()
+        .https
+        .unwrap();
+        assert_eq!(https.virtual_domains.len(), 2);
+        assert_eq!(https.virtual_domains[0].name, "portal");
+        assert_eq!(
+            https.virtual_domains[0].pki_local_certificate.as_deref(),
+            Some("portal-cert")
+        );
+        assert_eq!(https.virtual_domains[1].pki_local_certificate, None);
     }
 }
