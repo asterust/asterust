@@ -10,7 +10,9 @@
 //! - [load-balance (ecmp)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/load-balance-edit-policy-options-policy-statement-then.html)
 //! - [route-filter](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/route-filter-edit-policy-options.html)
 
-use crate::{active_children, arg_of, child_block, list_values, split_keyword, split_name, statements, unquote};
+use crate::{
+    active_children, arg_of, child_block, has_leaf, list_values, split_keyword, split_name, statements, unquote,
+};
 use asterust::config::ConfigLine;
 
 /// A `route-filter <prefix> <match-type>` condition.
@@ -162,6 +164,14 @@ pub struct PolicySrv6Action {
     pub sid_value: Option<String>,
 }
 
+/// The `prefix-segment` action: the SID index of a prefix and whether it is a node segment.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct PolicyPrefixSegment {
+    pub index: Option<String>,
+    pub node_segment: bool,
+}
+
 /// The actions of a term's `then` statement. Actions not listed here are ignored.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -179,6 +189,56 @@ pub struct PolicyActions {
     pub resolution_map: Option<String>,
     pub multipath_resolve: bool,
     pub srv6: Option<PolicySrv6Action>,
+    /// The action the policy takes when no term matches, from `default-action`.
+    pub default_action: Option<PolicyAction>,
+    /// Everything after `add-path`, e.g. `"send-count 16"`.
+    pub add_path: Option<String>,
+    pub advertise_locator: bool,
+    pub aggregate_bandwidth: bool,
+    /// The `multiplier` of the `aggregate-weight` block.
+    pub aggregate_weight: Option<String>,
+    /// `aigp-originate`; the value after `distance` is in `aigp_distance`.
+    pub aigp_originate: bool,
+    pub aigp_distance: Option<String>,
+    /// Everything after `as-path-expand`, e.g. `"2"` or `"last-as count 2"`.
+    pub as_path_expand: Option<String>,
+    /// Everything after `assisted-replication`.
+    pub assisted_replication: Option<String>,
+    pub bgp_output_queue_priority: Option<String>,
+    /// The `class` that the route is placed in.
+    pub class: Option<String>,
+    /// Everything after `color`, e.g. `"10"` or `"add 5"`.
+    pub color: Option<String>,
+    pub cos_next_hop_map: Option<String>,
+    /// The `damping` parameters to apply, named under `policy-options damping`.
+    pub damping: Option<String>,
+    pub destination_class: Option<String>,
+    pub dynamic_tunnel_attributes: Option<String>,
+    /// Everything after `external`, e.g. `"type 2 metric 10"`.
+    pub external: Option<String>,
+    pub forwarding_class: Option<String>,
+    /// Everything after `install-nexthop`, e.g. `"strict lsp LSP1"`.
+    pub install_nexthop: Option<String>,
+    /// `Some(true)` for `install-to-fib`, `Some(false)` for `no-install-to-fib`.
+    pub install_to_fib: Option<bool>,
+    pub limit_bandwidth: Option<String>,
+    pub map_to_interface: Option<String>,
+    pub no_entropy_label_capability: bool,
+    pub origin: Option<String>,
+    /// Everything after `preference`, e.g. `"10"` or `"add 5"`.
+    pub preference: Option<String>,
+    pub prefix_attribute_flags: bool,
+    pub prefix_segment: Option<PolicyPrefixSegment>,
+    /// `"high"`, `"medium"` or `"low"`.
+    pub priority: Option<String>,
+    pub set_down_bit: bool,
+    pub source_class: Option<String>,
+    pub sr_te_template: Option<String>,
+    pub ssm_sources: Vec<String>,
+    /// Everything after `tag`, e.g. `"100"` or `"add 5"`.
+    pub tag: Option<String>,
+    /// `"valid"`, `"invalid"` or `"unknown"`.
+    pub validation_state: Option<String>,
 }
 
 /// One term of a policy statement.
@@ -308,12 +368,59 @@ fn parse_actions(line: &ConfigLine) -> PolicyActions {
             ("local-preference", _) => actions.local_preference = value(),
             ("next-hop", _) => actions.next_hop = value(),
             ("as-path-prepend", _) => actions.as_path_prepend = value(),
-            ("community", _) => actions.communities.extend(parse_community_action(arg)),
+            ("community", _) => actions.communities.extend(parse_community_actions(arg)),
             ("load-balance", _) => actions.load_balance = Some(arg.to_string()).filter(|a| !a.is_empty()),
             ("resolution-map", _) => actions.resolution_map = value(),
             ("multipath-resolve", "") => actions.multipath_resolve = true,
             ("srv6", _) => actions.srv6 = parse_srv6_action(arg),
+            ("default-action", "accept") => actions.default_action = Some(PolicyAction::Accept),
+            ("default-action", "reject") => actions.default_action = Some(PolicyAction::Reject),
+            ("add-path", _) => actions.add_path = value(),
+            ("advertise-locator", "") => actions.advertise_locator = true,
+            ("aggregate-bandwidth", "") => actions.aggregate_bandwidth = true,
+            ("aigp-originate", _) => {
+                actions.aigp_originate = true;
+                actions.aigp_distance = arg.strip_prefix("distance").map(|d| d.trim().to_string());
+            }
+            ("as-path-expand", _) => actions.as_path_expand = value(),
+            ("assisted-replication", _) => actions.assisted_replication = value(),
+            ("bgp-output-queue-priority", _) => actions.bgp_output_queue_priority = value(),
+            ("class", _) => actions.class = value(),
+            ("color", _) => actions.color = value(),
+            ("cos-next-hop-map", _) => actions.cos_next_hop_map = value(),
+            ("damping", _) => actions.damping = value(),
+            ("destination-class", _) => actions.destination_class = value(),
+            ("dynamic-tunnel-attributes", _) => actions.dynamic_tunnel_attributes = value(),
+            ("external", _) => actions.external = value(),
+            ("forwarding-class", _) => actions.forwarding_class = value(),
+            ("install-nexthop", _) => actions.install_nexthop = value(),
+            ("install-to-fib", "") => actions.install_to_fib = Some(true),
+            ("no-install-to-fib", "") => actions.install_to_fib = Some(false),
+            ("limit-bandwidth", _) => actions.limit_bandwidth = value(),
+            ("map-to-interface", _) => actions.map_to_interface = value(),
+            ("no-entropy-label-capability", "") => actions.no_entropy_label_capability = true,
+            ("origin", _) => actions.origin = value(),
+            ("preference", _) => actions.preference = value(),
+            ("prefix-attribute-flags", "") => actions.prefix_attribute_flags = true,
+            ("priority", _) => actions.priority = value(),
+            ("set-down-bit", "") => actions.set_down_bit = true,
+            ("source-class", _) => actions.source_class = value(),
+            ("sr-te-template", _) => actions.sr_te_template = value(),
+            ("ssm-source", _) => actions.ssm_sources.extend(list_values(arg)),
+            ("tag", _) => actions.tag = value(),
+            ("validation-state", _) => actions.validation_state = value(),
             _ => {}
+        }
+    }
+    for block in active_children(line).filter(|c| c.text == "then") {
+        if let Some(weight) = child_block(block, "aggregate-weight") {
+            actions.aggregate_weight = arg_of(weight, "multiplier").map(str::to_string);
+        }
+        if let Some(segment) = child_block(block, "prefix-segment") {
+            actions.prefix_segment = Some(PolicyPrefixSegment {
+                index: arg_of(segment, "index").map(str::to_string),
+                node_segment: has_leaf(segment, "node-segment"),
+            });
         }
     }
     actions
@@ -329,23 +436,25 @@ fn parse_srv6_action(arg: &str) -> Option<PolicySrv6Action> {
     })
 }
 
-fn parse_community_action(arg: &str) -> Option<CommunityAction> {
-    let (operation, community) = split_name(arg);
+fn parse_community_actions(arg: &str) -> Vec<CommunityAction> {
+    let (operation, communities) = split_name(arg);
     let operation = match operation {
-        "add" => CommunityOperation::Add,
-        "set" => CommunityOperation::Set,
-        "delete" => CommunityOperation::Delete,
-        _ => return None,
+        "add" | "+" => CommunityOperation::Add,
+        "set" | "=" => CommunityOperation::Set,
+        "delete" | "-" => CommunityOperation::Delete,
+        _ => return Vec::new(),
     };
-    Some(CommunityAction {
-        operation,
-        community: unquote(community).to_string(),
-    })
+    list_values(communities)
+        .into_iter()
+        .map(|community| CommunityAction { operation, community })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::policy_options::{policy_options, PolicyConditions, PolicyOptions};
+    use crate::policy_options::{
+        policy_options, CommunityOperation, PolicyAction, PolicyActions, PolicyConditions, PolicyOptions,
+    };
     use asterust::config::juniper;
 
     fn parse(text: &str) -> PolicyOptions {
@@ -641,5 +750,244 @@ policy-options {
         assert_eq!(instance.databases[1].name, "RPKI 2");
         assert_eq!(instance.databases[1].state, None);
         assert_eq!(from_of(&options, 0, 1).validation_database_instance, None);
+    }
+
+    fn then_of(options: &PolicyOptions, policy: usize, term: usize) -> &PolicyActions {
+        &options.policy_statements[policy].terms[term].then
+    }
+
+    // Adapted from the BGP User Guide: the `show policy-options` output of Understanding Load Balancing Using BGP
+    // Add-Path and Multipath (`aggregate-bandwidth`, `as-path-expand`), the AIGP example of Autonomous Systems, the
+    // damping examples of BGP Session Flaps, and the PTX default policy of Basic Routing Policies; see the README
+    // "Sources".
+    const DOC_THEN_ACTIONS: &str = r#"
+policy-options {
+    policy-statement aggregate_bw_and_limit_capacity {
+        then {
+            aggregate-bandwidth;
+            limit-bandwidth 80000000;
+            accept;
+        }
+    }
+    policy-statement s2b {
+        from protocol [ static direct ];
+        then {
+            as-path-expand 2;
+            accept;
+        }
+    }
+    policy-statement aigp {
+        term 10 {
+            from {
+                protocol static;
+                route-filter 44.0.0.0/24 exact;
+            }
+            then {
+                aigp-originate distance 200;
+                next-hop 10.100.1.4;
+                accept;
+            }
+        }
+    }
+    policy-statement dampPolicy {
+        term term1 {
+            from {
+                family inet-mvpn;
+                nlri-route-type [ 3 4 5 ];
+            }
+            then accept;
+        }
+        then {
+            damping no-damp;
+            accept;
+        }
+    }
+    policy-statement override-ptx-series-default {
+        term 1 {
+            from {
+                prefix-list install-bgp;
+            }
+            then {
+                load-balance per-prefix;
+                install-to-fib;
+            }
+        }
+    }
+    policy-statement junos-ptx-series-default {
+        term t1 {
+            from {
+                protocol bgp;
+                rib inet.0;
+            }
+            then no-install-to-fib;
+        }
+    }
+    policy-statement damp {
+        term 1 {
+            from {
+                route-filter 10.128.0.0/9 exact damping dry;
+                route-filter 0.0.0.0/0 prefix-length-range /17-/32 damping aggressive;
+            }
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_bandwidth_and_expand_actions() {
+        let options = parse(DOC_THEN_ACTIONS);
+        let bandwidth = then_of(&options, 0, 0);
+        assert!(bandwidth.aggregate_bandwidth);
+        assert_eq!(bandwidth.limit_bandwidth.as_deref(), Some("80000000"));
+        assert_eq!(bandwidth.action, Some(PolicyAction::Accept));
+
+        let expand = then_of(&options, 1, 0);
+        assert_eq!(expand.as_path_expand.as_deref(), Some("2"));
+        assert!(!expand.aggregate_bandwidth);
+    }
+
+    #[test]
+    fn reads_the_guide_aigp_originate() {
+        let options = parse(DOC_THEN_ACTIONS);
+        let then = then_of(&options, 2, 0);
+        assert!(then.aigp_originate);
+        assert_eq!(then.aigp_distance.as_deref(), Some("200"));
+        assert_eq!(then.next_hop.as_deref(), Some("10.100.1.4"));
+    }
+
+    #[test]
+    fn reads_the_guide_damping() {
+        let options = parse(DOC_THEN_ACTIONS);
+        let policy = &options.policy_statements[3];
+        assert_eq!(policy.terms.len(), 2);
+        assert_eq!(policy.terms[0].name.as_deref(), Some("term1"));
+        assert_eq!(policy.terms[1].name, None);
+        assert_eq!(policy.terms[1].then.damping.as_deref(), Some("no-damp"));
+        assert_eq!(policy.terms[1].then.action, Some(PolicyAction::Accept));
+
+        let filters = &from_of(&options, 6, 0).route_filters;
+        assert_eq!(filters[0].match_type.as_deref(), Some("exact damping dry"));
+        assert_eq!(
+            filters[1].match_type.as_deref(),
+            Some("prefix-length-range /17-/32 damping aggressive")
+        );
+    }
+
+    #[test]
+    fn reads_the_guide_install_to_fib() {
+        let options = parse(DOC_THEN_ACTIONS);
+        let override_default = then_of(&options, 4, 0);
+        assert_eq!(override_default.load_balance.as_deref(), Some("per-prefix"));
+        assert_eq!(override_default.install_to_fib, Some(true));
+        assert_eq!(then_of(&options, 5, 0).install_to_fib, Some(false));
+        assert_eq!(then_of(&options, 0, 0).install_to_fib, None);
+    }
+
+    // Not from documentation: written from the action table of the Routing Policies, Firewall Filters, and Traffic
+    // Policers User Guide and the policy-statement CLI Reference page. See the README "Sources".
+    #[test]
+    fn reads_the_other_actions() {
+        let options = parse(
+            r#"
+policy-options {
+    policy-statement actions {
+        term a {
+            then {
+                default-action reject;
+                add-path send-count 4;
+                advertise-locator;
+                aggregate-weight {
+                    multiplier 2;
+                }
+                as-path-expand last-as count 3;
+                assisted-replication replicator-ip 192.0.2.1 strict;
+                bgp-output-queue-priority 5;
+                class gold;
+                color 10 color2 20;
+                cos-next-hop-map MAP;
+                destination-class DC;
+                dynamic-tunnel-attributes TUNNEL;
+                external type 2 metric 10;
+                forwarding-class expedited-forwarding;
+                install-nexthop strict lsp LSP1;
+                map-to-interface self;
+                no-entropy-label-capability;
+                origin igp;
+                preference add 5;
+                prefix-attribute-flags;
+                prefix-segment {
+                    index 100;
+                    node-segment;
+                }
+                priority high;
+                set-down-bit;
+                source-class SC;
+                sr-te-template TEMPLATE;
+                ssm-source [ 192.0.2.1 192.0.2.2 ];
+                tag 100 tag2 200;
+                validation-state valid;
+            }
+        }
+    }
+}
+"#,
+        );
+        let then = then_of(&options, 0, 0);
+        assert_eq!(then.default_action, Some(PolicyAction::Reject));
+        assert_eq!(then.add_path.as_deref(), Some("send-count 4"));
+        assert!(then.advertise_locator);
+        assert_eq!(then.aggregate_weight.as_deref(), Some("2"));
+        assert!(!then.aigp_originate);
+        assert_eq!(then.as_path_expand.as_deref(), Some("last-as count 3"));
+        assert_eq!(
+            then.assisted_replication.as_deref(),
+            Some("replicator-ip 192.0.2.1 strict")
+        );
+        assert_eq!(then.bgp_output_queue_priority.as_deref(), Some("5"));
+        assert_eq!(then.class.as_deref(), Some("gold"));
+        assert_eq!(then.color.as_deref(), Some("10 color2 20"));
+        assert_eq!(then.cos_next_hop_map.as_deref(), Some("MAP"));
+        assert_eq!(then.destination_class.as_deref(), Some("DC"));
+        assert_eq!(then.dynamic_tunnel_attributes.as_deref(), Some("TUNNEL"));
+        assert_eq!(then.external.as_deref(), Some("type 2 metric 10"));
+        assert_eq!(then.forwarding_class.as_deref(), Some("expedited-forwarding"));
+        assert_eq!(then.install_nexthop.as_deref(), Some("strict lsp LSP1"));
+        assert_eq!(then.map_to_interface.as_deref(), Some("self"));
+        assert!(then.no_entropy_label_capability);
+        assert_eq!(then.origin.as_deref(), Some("igp"));
+        assert_eq!(then.preference.as_deref(), Some("add 5"));
+        assert!(then.prefix_attribute_flags);
+        let segment = then.prefix_segment.as_ref().unwrap();
+        assert_eq!(segment.index.as_deref(), Some("100"));
+        assert!(segment.node_segment);
+        assert_eq!(then.priority.as_deref(), Some("high"));
+        assert!(then.set_down_bit);
+        assert_eq!(then.source_class.as_deref(), Some("SC"));
+        assert_eq!(then.sr_te_template.as_deref(), Some("TEMPLATE"));
+        assert_eq!(then.ssm_sources, ["192.0.2.1", "192.0.2.2"]);
+        assert_eq!(then.tag.as_deref(), Some("100 tag2 200"));
+        assert_eq!(then.validation_state.as_deref(), Some("valid"));
+    }
+
+    // Not from documentation: the list and symbol forms of the `community` action on the actions page.
+    #[test]
+    fn reads_community_lists_and_symbols() {
+        let options = parse(
+            "policy-options {\n    policy-statement c {\n        then {\n            community add [ a b ];\n            community - old;\n            community = only;\n        }\n    }\n}\n",
+        );
+        let communities: Vec<_> = then_of(&options, 0, 0)
+            .communities
+            .iter()
+            .map(|c| (c.operation, c.community.as_str()))
+            .collect();
+        assert_eq!(
+            communities,
+            [
+                (CommunityOperation::Add, "a"),
+                (CommunityOperation::Add, "b"),
+                (CommunityOperation::Delete, "old"),
+                (CommunityOperation::Set, "only"),
+            ]
+        );
     }
 }

@@ -16,8 +16,8 @@ pub use as_path::AsPath;
 pub use as_path_group::AsPathGroup;
 pub use community::Community;
 pub use policy_statement::{
-    CommunityAction, CommunityOperation, PolicyAction, PolicyActions, PolicyConditions, PolicySrv6Action,
-    PolicyStatement, PolicyTerm, RouteFilter, ValidationDatabaseInstance, ValidationDatabaseMatch,
+    CommunityAction, CommunityOperation, PolicyAction, PolicyActions, PolicyConditions, PolicyPrefixSegment,
+    PolicySrv6Action, PolicyStatement, PolicyTerm, RouteFilter, ValidationDatabaseInstance, ValidationDatabaseMatch,
 };
 pub use prefix_list::PrefixList;
 pub use resolution_map::ResolutionMap;

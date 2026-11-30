@@ -8,8 +8,8 @@
 mod term;
 
 pub use term::{
-    CommunityAction, CommunityOperation, PolicyAction, PolicyActions, PolicyConditions, PolicySrv6Action, PolicyTerm,
-    RouteFilter, ValidationDatabaseInstance, ValidationDatabaseMatch,
+    CommunityAction, CommunityOperation, PolicyAction, PolicyActions, PolicyConditions, PolicyPrefixSegment,
+    PolicySrv6Action, PolicyTerm, RouteFilter, ValidationDatabaseInstance, ValidationDatabaseMatch,
 };
 
 use crate::{active_children, named_children};
