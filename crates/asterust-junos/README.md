@@ -37,16 +37,17 @@ from its parent, e.g. `system::RadiusServer`.
 use asterust_junos::JunosDevice;
 
 let device = JunosDevice::parse(show_configuration_text);
-for iface in device.interfaces() {
+for iface in &device.interfaces {
     println!("{}: {:?}", iface.name, iface.units);
 }
-if let Some(bgp) = device.bgp() {
+if let Some(bgp) = &device.protocols.bgp {
     println!("{} BGP groups", bgp.groups.len());
 }
 ```
 
-Unlike the Cisco crates, JunOS singleton protocols are returned as `Option` (`device.ospf()`, `device.bgp()`,
-`device.isis()`), and the views read from named top-level blocks rather than one struct per block.
+Unlike the Cisco crates, `JunosDevice` reads every view once and exposes it as a field that mirrors the configuration
+hierarchy: `device.protocols.bgp`, `device.protocols.ospf`, `device.system`, `device.routing_options`. A protocol or
+block that is not configured is `None`, and the views read from named top-level blocks rather than one struct per block.
 `JunosDevice` also implements `asterust::device::Device`.
 
 Secrets: passwords, keys and shared secrets are not read by default, only a `has_*` flag says whether one is

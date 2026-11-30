@@ -1,18 +1,18 @@
-//! Bundles one parsed Junos configuration with every supported view as a getter.
+//! Bundles one parsed Junos configuration with every supported view as a field.
 
 use crate::firewall::{firewall, Firewall};
 use crate::interfaces::{interfaces, Interface};
 use crate::policy_options::{policy_options, PolicyOptions};
-use crate::protocols::bgp::{bgp, Bgp};
-use crate::protocols::isis::{isis, Isis};
-use crate::protocols::ospf::{ospf, Ospf};
-use crate::protocols::ospf3::{ospf3, Ospf3};
+use crate::protocols::{protocols, Protocols};
 use crate::routing_instances::{routing_instances, RoutingInstance};
 use crate::routing_options::{routing_options, RoutingOptions};
 use crate::system::{system, System};
 use asterust::config::{juniper, Config};
 
-/// Holds a parsed Junos `show configuration` (brace format) and exposes each supported view.
+/// Holds a parsed Junos `show configuration` (brace format) and every supported view of it, read once when the device
+/// is built.
+///
+/// The fields mirror the configuration hierarchy: `protocols { bgp { ... } }` is `device.protocols.bgp`.
 ///
 /// # Examples
 ///
@@ -20,12 +20,19 @@ use asterust::config::{juniper, Config};
 /// use asterust_junos::JunosDevice;
 ///
 /// let device = JunosDevice::parse("system {\n    host-name pe1;\n}\n");
-/// assert_eq!(device.system().unwrap().host_name.as_deref(), Some("pe1"));
-/// assert!(device.bgp().is_none());
+/// assert_eq!(device.system.unwrap().host_name.as_deref(), Some("pe1"));
+/// assert!(device.protocols.bgp.is_none());
 /// ```
 #[derive(Clone, Debug)]
 pub struct JunosDevice {
     config: Config,
+    pub interfaces: Vec<Interface>,
+    pub protocols: Protocols,
+    pub routing_instances: Vec<RoutingInstance>,
+    pub routing_options: Option<RoutingOptions>,
+    pub policy_options: Option<PolicyOptions>,
+    pub firewall: Option<Firewall>,
+    pub system: Option<System>,
 }
 
 impl JunosDevice {
@@ -36,52 +43,21 @@ impl JunosDevice {
 
     /// Wraps an already-parsed [`Config`].
     pub fn from_config(config: Config) -> Self {
-        Self { config }
+        Self {
+            interfaces: interfaces(&config),
+            protocols: protocols(&config),
+            routing_instances: routing_instances(&config),
+            routing_options: routing_options(&config),
+            policy_options: policy_options(&config),
+            firewall: firewall(&config),
+            system: system(&config),
+            config,
+        }
     }
 
     /// Returns the underlying generic config tree.
     pub fn config(&self) -> &Config {
         &self.config
-    }
-
-    pub fn interfaces(&self) -> Vec<Interface> {
-        interfaces(&self.config)
-    }
-
-    pub fn ospf(&self) -> Option<Ospf> {
-        ospf(&self.config)
-    }
-
-    pub fn ospf3(&self) -> Option<Ospf3> {
-        ospf3(&self.config)
-    }
-
-    pub fn bgp(&self) -> Option<Bgp> {
-        bgp(&self.config)
-    }
-
-    pub fn isis(&self) -> Option<Isis> {
-        isis(&self.config)
-    }
-
-    pub fn routing_instances(&self) -> Vec<RoutingInstance> {
-        routing_instances(&self.config)
-    }
-
-    pub fn routing_options(&self) -> Option<RoutingOptions> {
-        routing_options(&self.config)
-    }
-
-    pub fn policy_options(&self) -> Option<PolicyOptions> {
-        policy_options(&self.config)
-    }
-
-    pub fn firewall(&self) -> Option<Firewall> {
-        firewall(&self.config)
-    }
-
-    pub fn system(&self) -> Option<System> {
-        system(&self.config)
     }
 }
 
