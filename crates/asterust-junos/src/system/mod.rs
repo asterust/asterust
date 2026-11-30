@@ -43,9 +43,13 @@ mod auto_sw_sync;
 mod autoinstallation;
 mod backup_router;
 mod commit;
+mod configuration;
+mod configuration_database;
 mod demux_options;
 mod dynamic_profile_options;
+mod export_format;
 mod extensions;
+mod health_monitor;
 mod icmp;
 mod internet_options;
 mod kernel_replication;
@@ -54,6 +58,7 @@ mod location;
 mod login;
 mod management_traffic;
 mod master_password;
+mod monitor;
 mod name_server;
 mod ntp;
 mod password_options;
@@ -63,10 +68,12 @@ mod processes;
 mod proxy;
 mod radius_options;
 mod radius_server;
+mod resiliency;
 mod root_authentication;
 mod schema;
 mod scripts;
 mod services;
+mod snapshot;
 mod static_host_mapping;
 mod syslog;
 mod tacplus_options;
@@ -81,9 +88,15 @@ pub use auto_sw_sync::AutoSwSync;
 pub use autoinstallation::{Autoinstallation, AutoinstallationInterface};
 pub use backup_router::BackupRouter;
 pub use commit::{Commit, CommitPeer, CommitServer};
+pub use configuration::ConfigurationInput;
+pub use configuration_database::{
+    ConfigurationDatabase, DatabaseResize, EphemeralDatabase, EphemeralInstance, VirtualMemoryProcess,
+};
 pub use demux_options::DemuxOptions;
 pub use dynamic_profile_options::DynamicProfileOptions;
+pub use export_format::ExportFormat;
 pub use extensions::{ExtensionApplication, ExtensionProvider, Extensions, ProviderLicense};
+pub use health_monitor::HealthMonitor;
 pub use icmp::Icmp;
 pub use internet_options::{IcmpRateLimit, InternetOptions};
 pub use kernel_replication::KernelReplication;
@@ -92,6 +105,10 @@ pub use location::Location;
 pub use login::{Login, LoginClass, LoginPassword, LoginRetryOptions, LoginUser};
 pub use management_traffic::ManagementTrafficProtocol;
 pub use master_password::MasterPassword;
+pub use monitor::{
+    MemoryMonitor, Monitor, ProcessMemoryEvent, ProcessMemoryMonitor, ProcessMemoryThreshold, SystemMemoryEvent,
+    SystemMemoryMonitor,
+};
 pub use name_server::NameServer;
 pub use ntp::{Ntp, NtpAuthenticationKey, NtpHost};
 pub use password_options::PasswordOptions;
@@ -101,6 +118,7 @@ pub use processes::{Process, SnoopingFile};
 pub use proxy::Proxy;
 pub use radius_options::RadiusOptions;
 pub use radius_server::RadiusServer;
+pub use resiliency::{Resiliency, ResiliencyFile, ResiliencyStore};
 pub use root_authentication::RootAuthentication;
 pub use schema::Schema;
 pub use scripts::{ScriptArgument, ScriptFile, ScriptKind, ScriptOid, Scripts};
@@ -116,6 +134,7 @@ pub use services::{
     SubscriberRedundancy, TelnetService, WebManagement, WebManagementHttp, WebManagementHttps,
     WebManagementVirtualDomain, XnmClearText, XnmSsl,
 };
+pub use snapshot::{Snapshot, SnapshotRecovery};
 pub use static_host_mapping::StaticHostMapping;
 pub use syslog::{Syslog, SyslogArchive, SyslogHost, SyslogRule, SyslogStructuredData, SyslogTarget};
 pub use tacplus_options::TacplusOptions;
@@ -134,9 +153,13 @@ use auto_sw_sync::auto_sw_sync;
 use autoinstallation::parse_autoinstallation;
 use backup_router::parse_backup_router;
 use commit::parse_commit;
+use configuration::parse_configuration;
+use configuration_database::parse_configuration_database;
 use demux_options::parse_demux_options;
 use dynamic_profile_options::parse_dynamic_profile_options;
+use export_format::parse_export_format;
 use extensions::parse_extensions;
+use health_monitor::parse_health_monitor;
 use icmp::parse_icmp;
 use internet_options::parse_internet_options;
 use kernel_replication::parse_kernel_replication;
@@ -145,6 +168,7 @@ use location::parse_location;
 use login::parse_login;
 use management_traffic::management_traffic;
 use master_password::parse_master_password;
+use monitor::parse_monitor;
 use name_server::name_servers;
 use ntp::parse_ntp;
 use password_options::parse_password_options;
@@ -154,10 +178,12 @@ use processes::parse_processes;
 use proxy::parse_proxy;
 use radius_options::parse_radius_options;
 use radius_server::radius_servers;
+use resiliency::parse_resiliency;
 use root_authentication::root_authentication;
 use schema::parse_schema;
 use scripts::parse_scripts;
 use services::parse_services;
+use snapshot::parse_snapshot;
 use static_host_mapping::static_host_mappings;
 use syslog::parse_syslog;
 use tacplus_options::parse_tacplus_options;
@@ -231,6 +257,13 @@ pub struct System {
     pub password_options: Option<PasswordOptions>,
     pub radius_options: Option<RadiusOptions>,
     pub tacplus_options: Option<TacplusOptions>,
+    pub configuration: Option<ConfigurationInput>,
+    pub configuration_database: Option<ConfigurationDatabase>,
+    pub export_format: Option<ExportFormat>,
+    pub health_monitor: Option<HealthMonitor>,
+    pub monitor: Option<Monitor>,
+    pub resiliency: Option<Resiliency>,
+    pub snapshot: Option<Snapshot>,
     /// The `protocol <name>` entries of `management-traffic`.
     pub management_traffic: Vec<ManagementTrafficProtocol>,
     /// Junos OS Evolved `auto-sw-sync node <name>` statements.
@@ -344,6 +377,13 @@ pub fn system(config: &Config) -> Option<System> {
         password_options: child_block(system, "password-options").map(parse_password_options),
         radius_options: child_block(system, "radius-options").map(parse_radius_options),
         tacplus_options: child_block(system, "tacplus-options").map(parse_tacplus_options),
+        configuration: child_block(system, "configuration").map(parse_configuration),
+        configuration_database: child_block(system, "configuration-database").map(parse_configuration_database),
+        export_format: child_block(system, "export-format").map(parse_export_format),
+        health_monitor: child_block(system, "health-monitor").map(parse_health_monitor),
+        monitor: child_block(system, "monitor").map(parse_monitor),
+        resiliency: child_block(system, "resiliency").map(parse_resiliency),
+        snapshot: child_block(system, "snapshot").map(parse_snapshot),
         management_traffic: management_traffic(system),
         auto_sw_sync: auto_sw_sync(system),
         offline_nodes: child_block(system, "node")
