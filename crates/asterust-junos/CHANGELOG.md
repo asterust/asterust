@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.0...asterust-junos-v0.5.1) - 2026-11-30
+
+### Added
+
+- *(junos)* parse more policy-options definitions
+
+### Other
+
+- Merge pull request #202 from asterust/feat/junos-policy-definitions
+
 ## [0.5.0](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.5...asterust-junos-v0.5.0) - 2026-11-30
 
 ### Other
