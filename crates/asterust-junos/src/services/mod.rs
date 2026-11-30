@@ -5,19 +5,24 @@
 //!
 //! - [`[edit services]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-services.html)
 
+pub mod monitoring;
 pub mod rpm;
 
+pub use monitoring::Monitoring;
 pub use rpm::Rpm;
 
 use crate::{child_block, top_level};
 use asterust::config::Config;
+use monitoring::parse_monitoring;
 use rpm::parse_rpm;
 
-/// The top-level `services` configuration. Only `rpm` is read.
+/// The top-level `services` configuration. Only `rpm` and, for Junos OS Evolved, `monitoring` are read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Services {
     pub rpm: Option<Rpm>,
+    /// Junos OS Evolved only; Junos OS has `rpm`.
+    pub monitoring: Option<Monitoring>,
 }
 
 /// Returns the top-level `services` block, or `None` if there is none.
@@ -36,6 +41,7 @@ pub fn services(config: &Config) -> Option<Services> {
     let root = top_level(config, "services")?;
     Some(Services {
         rpm: child_block(root, "rpm").map(parse_rpm),
+        monitoring: child_block(root, "monitoring").map(parse_monitoring),
     })
 }
 

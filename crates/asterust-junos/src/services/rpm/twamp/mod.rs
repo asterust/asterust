@@ -1,9 +1,9 @@
 //! `twamp`
 //! `services { rpm { twamp { ... } } }`.
 //!
-//! The Two-Way Active Measurement Protocol client and server. Both the `twamp` syntax of Junos OS and the `managed` and
-//! `light` server and the control connection variants of Junos OS Evolved are read; a value that has two spellings
-//! (`target-address` and `target`) is read into the same field.
+//! The Two-Way Active Measurement Protocol client and server of Junos OS. Junos OS Evolved configures TWAMP at
+//! `services monitoring twamp` instead, with different server and control connection statements; see
+//! [`monitoring::twamp`](crate::services::monitoring::twamp).
 //!
 //! # See also
 //!
@@ -14,10 +14,12 @@
 mod client;
 mod server;
 
+pub(crate) use client::parse_source_routing;
 pub use client::{ControlConnection, TestSession, TwampClient, TwampSourceRouting, TwampThresholds};
+pub(crate) use server::parse_client_lists;
 pub use server::{
-    TwampClientAddress, TwampClientList, TwampKey, TwampKeyChain, TwampLightServer, TwampManagedServer,
-    TwampRoutingInstanceList, TwampServer,
+    TwampClientAddress, TwampClientList, TwampKey, TwampKeyChain, TwampLightServer, TwampRoutingInstanceList,
+    TwampServer,
 };
 
 use crate::{arg_of, child_block, has_leaf};
@@ -364,82 +366,5 @@ services {
         let light = server.light.unwrap();
         assert_eq!(light.port.as_deref(), Some("878"));
         assert_eq!(light.offload_type.as_deref(), Some("none"));
-    }
-
-    // Not from documentation: the Junos OS Evolved variant on the `twamp` CLI Reference page.
-    #[test]
-    fn reads_the_evolved_variant() {
-        let twamp = twamp(
-            r#"
-services {
-    rpm {
-        twamp {
-            client {
-                control-connection c3 {
-                    control-type managed;
-                    source-address 192.0.2.1;
-                    target 192.0.2.2;
-                    test-start auto;
-                    test-session t3 {
-                        history-size 100;
-                        moving-average-size 10;
-                        target 192.0.2.2;
-                        thresholds {
-                            control-failure on;
-                            threshold-type average;
-                        }
-                    }
-                }
-            }
-            server {
-                managed {
-                    client-limit 20;
-                    client-list M {
-                        address 198.51.100.0/24;
-                    }
-                    control-inactivity-timeout 30;
-                    control-maximum-duration 3600;
-                    control-per-client-limit 4;
-                    offload-type pfe-timestamp;
-                    port 862;
-                    stateful-sequence;
-                    test-per-client-limit 8;
-                }
-                light {
-                    stateful-sequence cache-size 1000;
-                }
-            }
-        }
-    }
-}
-"#,
-        );
-        let connection = &twamp.client.unwrap().control_connections[0];
-        assert_eq!(connection.control_type.as_deref(), Some("managed"));
-        assert_eq!(connection.source_address.as_deref(), Some("192.0.2.1"));
-        assert_eq!(connection.target_address.as_deref(), Some("192.0.2.2"));
-        assert_eq!(connection.test_start.as_deref(), Some("auto"));
-        let session = &connection.test_sessions[0];
-        assert_eq!(session.history_size.as_deref(), Some("100"));
-        assert_eq!(session.moving_average_size.as_deref(), Some("10"));
-        assert_eq!(session.target_address.as_deref(), Some("192.0.2.2"));
-        assert_eq!(session.thresholds.control_failure.as_deref(), Some("on"));
-        assert_eq!(session.thresholds.threshold_type.as_deref(), Some("average"));
-
-        let server = twamp.server.unwrap();
-        let managed = server.managed.unwrap();
-        assert_eq!(managed.client_limit.as_deref(), Some("20"));
-        assert_eq!(managed.client_lists[0].addresses[0].address, "198.51.100.0/24");
-        assert_eq!(managed.control_inactivity_timeout.as_deref(), Some("30"));
-        assert_eq!(managed.control_maximum_duration.as_deref(), Some("3600"));
-        assert_eq!(managed.control_per_client_limit.as_deref(), Some("4"));
-        assert_eq!(managed.offload_type.as_deref(), Some("pfe-timestamp"));
-        assert_eq!(managed.port.as_deref(), Some("862"));
-        assert!(managed.stateful_sequence);
-        assert_eq!(managed.test_per_client_limit.as_deref(), Some("8"));
-        assert_eq!(
-            server.light.unwrap().stateful_sequence_cache_size.as_deref(),
-            Some("1000")
-        );
     }
 }

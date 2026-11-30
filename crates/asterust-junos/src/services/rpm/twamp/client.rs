@@ -28,15 +28,12 @@ pub struct ControlConnection {
     pub persistent_results: bool,
     pub routing_instance: Option<String>,
     pub source_address: Option<String>,
-    /// The `target-address` of Junos OS, or the `target` of Junos OS Evolved.
     pub target_address: Option<String>,
     pub tcp_keepcnt: Option<String>,
     pub tcp_keepidle: Option<String>,
     pub tcp_keepintvl: Option<String>,
     pub test_count: Option<String>,
     pub test_interval: Option<String>,
-    /// `"auto"` or `"manual"`.
-    pub test_start: Option<String>,
     /// The `traps`, e.g. `"test-iteration-done"`.
     pub traps: Vec<String>,
     pub test_sessions: Vec<TestSession>,
@@ -52,15 +49,12 @@ pub struct TestSession {
     pub data_size: Option<String>,
     pub destination_port: Option<String>,
     pub dscp_code_points: Option<String>,
-    pub history_size: Option<String>,
-    pub moving_average_size: Option<String>,
-    /// `"inline-timestamp"` (or `"inline-timestamping"`), `"none"` or `"pfe-timestamp"`.
+    /// `"inline-timestamp"`, `"none"` or `"pfe-timestamp"`.
     pub offload_type: Option<String>,
     pub probe_count: Option<String>,
     pub probe_interval: Option<String>,
     pub source_address: Option<String>,
     pub source_routing: Option<TwampSourceRouting>,
-    /// The `target-address` of Junos OS, or the `target` of Junos OS Evolved.
     pub target_address: Option<String>,
     /// The interface after `local-link` of an IPv6 link-local target.
     pub target_local_link: Option<String>,
@@ -95,10 +89,6 @@ pub struct TwampThresholds {
     pub std_dev_rtt: Option<String>,
     pub successive_loss: Option<String>,
     pub total_loss: Option<String>,
-    /// `"on"` or `"off"`.
-    pub control_failure: Option<String>,
-    /// `"microseconds"` or `"average"`.
-    pub threshold_type: Option<String>,
 }
 
 pub(super) fn parse_client(line: &ConfigLine) -> TwampClient {
@@ -121,13 +111,12 @@ fn parse_control_connection(name: &str, line: &ConfigLine) -> ControlConnection 
         persistent_results: has_leaf(line, "persistent-results"),
         routing_instance: text(line, "routing-instance"),
         source_address: text(line, "source-address"),
-        target_address: text(line, "target-address").or_else(|| text(line, "target")),
+        target_address: text(line, "target-address"),
         tcp_keepcnt: text(line, "tcp-keepcnt"),
         tcp_keepidle: text(line, "tcp-keepidle"),
         tcp_keepintvl: text(line, "tcp-keepintvl"),
         test_count: text(line, "test-count"),
         test_interval: text(line, "test-interval"),
-        test_start: text(line, "test-start"),
         traps: traps(line),
         test_sessions: named_children(line, "test-session")
             .map(|(name, session)| parse_test_session(name, session))
@@ -140,7 +129,7 @@ fn traps(line: &ConfigLine) -> Vec<String> {
 }
 
 fn parse_test_session(name: &str, line: &ConfigLine) -> TestSession {
-    let target = arg_of(line, "target-address").or_else(|| arg_of(line, "target"));
+    let target = arg_of(line, "target-address");
     let (target_address, target_rest) = target.map_or((None, ""), |t| {
         let (address, rest) = split_keyword(t);
         (Some(address.to_string()), rest)
@@ -151,8 +140,6 @@ fn parse_test_session(name: &str, line: &ConfigLine) -> TestSession {
         data_size: text(line, "data-size"),
         destination_port: text(line, "destination-port"),
         dscp_code_points: text(line, "dscp-code-points"),
-        history_size: text(line, "history-size"),
-        moving_average_size: text(line, "moving-average-size"),
         offload_type: text(line, "offload-type"),
         probe_count: text(line, "probe-count"),
         probe_interval: text(line, "probe-interval"),
@@ -169,7 +156,7 @@ fn parse_test_session(name: &str, line: &ConfigLine) -> TestSession {
     }
 }
 
-fn parse_source_routing(line: &ConfigLine) -> TwampSourceRouting {
+pub(crate) fn parse_source_routing(line: &ConfigLine) -> TwampSourceRouting {
     TwampSourceRouting {
         forward: text(line, "forward"),
         return_path: text(line, "return"),
@@ -193,8 +180,6 @@ fn parse_thresholds(line: &ConfigLine) -> TwampThresholds {
             "std-dev-rtt" => &mut thresholds.std_dev_rtt,
             "successive-loss" => &mut thresholds.successive_loss,
             "total-loss" => &mut thresholds.total_loss,
-            "control-failure" => &mut thresholds.control_failure,
-            "threshold-type" => &mut thresholds.threshold_type,
             _ => continue,
         };
         *slot = Some(value.to_string()).filter(|v| !v.is_empty());
