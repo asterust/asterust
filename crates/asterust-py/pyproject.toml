@@ -9,6 +9,15 @@ description = "Hierarchical network device config parsing with typed platform vi
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT OR Apache-2.0"
+keywords = ["network", "config", "parser", "cisco", "juniper", "junos", "iosxr", "iosxe"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Intended Audience :: Telecommunications Industry",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: System :: Networking",
+    "Topic :: Software Development :: Libraries",
+]
 
 [project.optional-dependencies]
 test = ["pytest"]
