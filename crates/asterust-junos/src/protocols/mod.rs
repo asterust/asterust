@@ -21,7 +21,7 @@ pub mod pcep;
 pub mod pim;
 pub mod rsvp;
 pub mod source_packet_routing;
-mod traceoptions;
+pub(crate) mod traceoptions;
 
 pub use bgp::{
     AddPath, AddPathSend, Bgp, BgpBfd, BgpFamily, BgpGracefulRestart, BgpGroup, BgpMultipath, BgpNeighbor,

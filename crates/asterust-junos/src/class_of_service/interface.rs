@@ -65,6 +65,7 @@ pub struct CosSettings {
     pub member_link_scheduler: Option<String>,
     pub congestion_notification_profile: Option<String>,
     pub dedicated_buffer_profile: Option<String>,
+    pub virtual_channel_group: Option<String>,
 }
 
 /// A `unit <number>` of a class-of-service interface.
@@ -106,7 +107,7 @@ pub struct CosInterfaceSet {
     pub output_traffic_control_profile_remaining: Option<AppliedProfile>,
 }
 
-fn parse_mappings(line: &ConfigLine, block: &str) -> Vec<AppliedMapping> {
+pub(super) fn parse_mappings(line: &ConfigLine, block: &str) -> Vec<AppliedMapping> {
     let Some(block) = child_block(line, block) else {
         return Vec::new();
     };
@@ -156,6 +157,7 @@ fn parse_settings(line: &ConfigLine) -> CosSettings {
         member_link_scheduler: field("member-link-scheduler"),
         congestion_notification_profile: field("congestion-notification-profile"),
         dedicated_buffer_profile: field("dedicated-buffer-profile"),
+        virtual_channel_group: field("virtual-channel-group"),
     }
 }
 
