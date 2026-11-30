@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.5](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.4...asterust-junos-v0.4.5) - 2026-11-30
+
+### Added
+
+- *(junos)* parse more policy-statement then actions
+- *(junos)* parse policy-statement validation-database
+
+### Other
+
+- Merge pull request #198 from asterust/feat/junos-policy-actions
+- Merge pull request #197 from asterust/feat/junos-policy-validation
+
 ## [0.4.4](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.3...asterust-junos-v0.4.4) - 2026-11-30
 
 ### Added
