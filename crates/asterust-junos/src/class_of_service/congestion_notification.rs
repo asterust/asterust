@@ -4,6 +4,8 @@
 //! # See also
 //!
 //! - [congestion-notification-profile](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/congestion-notification-profile-edit-class-of-service.html)
+//! - [mru (congestion notification profiles)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mru-edit-class-of-service-congestion-notification-qfx-series.html)
+//! - [Configure CoS PFC with Congestion Notification Profiles](https://networkingdocs.hpe.com/documentation/us/en/software/junos/traffic-mgmt-qfx/topics/task/cos-congestion-notification-qfx-series-cli.html)
 //! - [drop-congestion-notification](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/drop-congestion-notification-edit-class-of-service.html)
 //! - [mpls-ecn-map](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mpls-ecn-map-edit-class-of-service.html)
 
@@ -403,5 +405,58 @@ class-of-service {
         assert_eq!(drop.udp_port.as_deref(), Some("13742"));
         assert_eq!(drop.trimmable_dscp, None);
         assert!(cos.interfaces[0].settings.drop_congestion_notification);
+    }
+
+    // The output `flow-control-queue` statements of Configure CoS PFC with Congestion Notification Profiles (Traffic
+    // Management User Guide for QFX Series Switches and EX4600 Switches), written in brace form; see the README
+    // "Sources".
+    const DOC_OUTPUT_QUEUES: &str = r#"
+class-of-service {
+    congestion-notification-profile fcoe-cnp {
+        input {
+            ieee-802.1 {
+                code-point 011 {
+                    pfc {
+                        mru 2240;
+                    }
+                }
+            }
+            cable-length 100;
+        }
+        output {
+            ieee-802.1 {
+                code-point 011 {
+                    flow-control-queue [3 5];
+                }
+                code-point 100 {
+                    flow-control-queue 4;
+                }
+            }
+        }
+    }
+    interfaces {
+        xe-0/0/7 {
+            congestion-notification-profile fcoe-cnp;
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_output_flow_control_queues() {
+        let cos = class_of_service(&juniper::parse_braces(DOC_OUTPUT_QUEUES)).unwrap();
+        let profile = &cos.congestion_notification_profiles[0];
+        assert_eq!(profile.output.len(), 2);
+        assert_eq!(profile.output[0].kind, "ieee-802.1");
+        assert_eq!(profile.output[0].code_points, ["011"]);
+        assert_eq!(profile.output[0].flow_control_queues, ["3", "5"]);
+        assert_eq!(profile.output[1].code_points, ["100"]);
+        assert_eq!(profile.output[1].flow_control_queues, ["4"]);
+        assert_eq!(profile.input[0].pfc_mru.as_deref(), Some("2240"));
+        assert_eq!(profile.cable_length.as_deref(), Some("100"));
+        assert_eq!(
+            cos.interfaces[0].settings.congestion_notification_profile.as_deref(),
+            Some("fcoe-cnp")
+        );
     }
 }
