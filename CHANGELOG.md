@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.10](https://github.com/asterust/asterust/compare/asterust-v0.2.9...asterust-v0.2.10) - 2026-11-30
+
+### Other
+
+- Merge branch 'main' into chore/crate-keywords
+- add keywords and categories to the crates and the wheel
+
 ## [0.2.9](https://github.com/asterust/asterust/compare/asterust-v0.2.8...asterust-v0.2.9) - 2026-11-30
 
 ### Other
