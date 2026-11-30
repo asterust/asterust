@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.4](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.3...asterust-junos-v0.4.4) - 2026-11-30
+
+### Added
+
+- *(junos)* parse services rpm twamp
+- *(junos)* parse more policy-statement from and to conditions
+
+### Other
+
+- Merge branch 'main' into feat/junos-policy-conditions
+- Merge pull request #195 from asterust/feat/junos-twamp
+
 ## [0.4.3](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.2...asterust-junos-v0.4.3) - 2026-11-30
 
 ### Added
