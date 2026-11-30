@@ -9,7 +9,7 @@ mod term;
 
 pub use term::{
     CommunityAction, CommunityOperation, PolicyAction, PolicyActions, PolicyConditions, PolicySrv6Action, PolicyTerm,
-    RouteFilter,
+    RouteFilter, ValidationDatabaseInstance, ValidationDatabaseMatch,
 };
 
 use crate::{active_children, named_children};

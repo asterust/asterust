@@ -59,6 +59,8 @@ configured. With the `secrets` feature (`asterust-junos = { version = "...", fea
 `Option<Secret>` fields are filled with the value as written (usually the encrypted `$9$...` form). `Secret` prints as
 `Secret(<redacted>)` in `Debug`; read it with `Secret::expose`. Covered: BGP, OSPF, IS-IS, LDP, RSVP, VRRP, auto-configure, and in `system` the RADIUS and TACACS+ servers, NTP, login users, root and diag/PIC console authentication, archival, autoinstallation, license, outbound-ssh, static subscribers and subscriber-management. `master-password` has nothing to read, since the password is not part of the configuration.
 
+Junos OS Evolved: its configuration uses the same hierarchy, so it is read by the same modules; the few statements that only exist there (for example the `managed` TWAMP server and `validation-database-instance`) are marked as such in their documentation.
+
 Limitations: statements deactivated with `inactive:` are skipped; `| display set` output is not supported;
 protocols nested inside routing instances (other than `bgp` SRv6 and `l2vpn`), `apply-groups` expansion and BGP group-to-neighbor setting
 inheritance are not resolved.

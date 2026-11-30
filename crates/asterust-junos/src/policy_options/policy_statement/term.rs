@@ -10,7 +10,7 @@
 //! - [load-balance (ecmp)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/load-balance-edit-policy-options-policy-statement-then.html)
 //! - [route-filter](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/route-filter-edit-policy-options.html)
 
-use crate::{list_values, split_keyword, split_name, statements, unquote};
+use crate::{active_children, arg_of, child_block, list_values, split_keyword, split_name, statements, unquote};
 use asterust::config::ConfigLine;
 
 /// A `route-filter <prefix> <match-type>` condition.
@@ -20,6 +20,24 @@ pub struct RouteFilter {
     pub prefix: String,
     /// Everything after the prefix, e.g. `"exact"`, `"orlonger"`, `"upto /24"`.
     pub match_type: Option<String>,
+}
+
+/// A `database <name>` entry of a `validation-database-instance`, with the validation state it matches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ValidationDatabaseMatch {
+    pub name: String,
+    /// `"valid"`, `"invalid"` or `"unknown"`.
+    pub state: Option<String>,
+}
+
+/// The `validation-database-instance` condition of Junos OS Evolved.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ValidationDatabaseInstance {
+    /// The `state` that applies whichever database matched: `"valid"`, `"invalid"` or `"unknown"`.
+    pub state: Option<String>,
+    pub databases: Vec<ValidationDatabaseMatch>,
 }
 
 /// The match conditions of a term's `from` or `to` statement. Conditions not listed here are
@@ -100,6 +118,10 @@ pub struct PolicyConditions {
     pub tag: Option<String>,
     /// `traffic-engineering`.
     pub traffic_engineering: bool,
+    /// The `validation-database` match: `"valid"`, `"invalid"` or `"unknown"`, the origin validation state of the route.
+    pub validation_database: Option<String>,
+    /// The `validation-database-instance` block of Junos OS Evolved.
+    pub validation_database_instance: Option<ValidationDatabaseInstance>,
 }
 
 /// The flow-control action ending a term.
@@ -181,7 +203,13 @@ pub(super) fn parse_term(name: Option<&str>, line: &ConfigLine) -> PolicyTerm {
 }
 
 fn parse_conditions(line: &ConfigLine, keyword: &str) -> PolicyConditions {
-    let mut conditions = PolicyConditions::default();
+    let mut conditions = PolicyConditions {
+        validation_database_instance: active_children(line)
+            .filter(|c| c.text == keyword)
+            .find_map(|block| child_block(block, "validation-database-instance"))
+            .map(parse_validation_database_instance),
+        ..PolicyConditions::default()
+    };
     for statement in statements(line, keyword) {
         let (condition, arg) = split_keyword(statement);
         match condition {
@@ -231,10 +259,27 @@ fn parse_conditions(line: &ConfigLine, keyword: &str) -> PolicyConditions {
             "state" => conditions.state = rest(arg),
             "tag" => conditions.tag = rest(arg),
             "traffic-engineering" => conditions.traffic_engineering = true,
+            "validation-database" => conditions.validation_database = rest(arg),
             _ => {}
         }
     }
     conditions
+}
+
+fn parse_validation_database_instance(line: &ConfigLine) -> ValidationDatabaseInstance {
+    ValidationDatabaseInstance {
+        state: arg_of(line, "state").map(str::to_string),
+        databases: active_children(line)
+            .filter_map(|c| c.arg("database"))
+            .map(|arg| {
+                let (name, after) = split_name(arg);
+                ValidationDatabaseMatch {
+                    name: unquote(name).to_string(),
+                    state: after.strip_prefix("state").and_then(|s| rest(s.trim())),
+                }
+            })
+            .collect(),
+    }
 }
 
 fn rest(arg: &str) -> Option<String> {
@@ -521,5 +566,80 @@ policy-options {
         let to = &options.policy_statements[0].terms[0].to;
         assert_eq!(to.level.as_deref(), Some("1"));
         assert_eq!(to.interfaces, ["ge-0/0/0.0"]);
+    }
+
+    // Adapted from the BGP User Guide, Example: Configuring Origin Validation for BGP (Device R0 `show policy-options`
+    // and the validation-database import policy of Understanding Origin Validation for BGP); see the README "Sources".
+    const DOC_VALIDATION: &str = r#"
+policy-options {
+    policy-statement validation {
+        term valid {
+            from {
+                protocol bgp;
+                validation-database valid;
+            }
+            then {
+                validation-state valid;
+                community add origin-validation-state-valid;
+                accept;
+            }
+        }
+        term invalid {
+            from {
+                protocol bgp;
+                validation-database invalid;
+            }
+            then reject;
+        }
+        term unknown {
+            from protocol bgp;
+            then accept;
+        }
+    }
+}
+"#;
+
+    #[test]
+    fn reads_the_guide_validation_database() {
+        let options = parse(DOC_VALIDATION);
+        assert_eq!(from_of(&options, 0, 0).protocols, ["bgp"]);
+        assert_eq!(from_of(&options, 0, 0).validation_database.as_deref(), Some("valid"));
+        assert_eq!(from_of(&options, 0, 1).validation_database.as_deref(), Some("invalid"));
+        assert_eq!(from_of(&options, 0, 2).validation_database, None);
+        assert_eq!(from_of(&options, 0, 0).validation_database_instance, None);
+    }
+
+    // Not from documentation: written from the `validation-database-instance` syntax of the policy-statement CLI
+    // Reference page (Junos OS Evolved). See the README "Sources".
+    #[test]
+    fn reads_the_validation_database_instance() {
+        let options = parse(
+            r#"
+policy-options {
+    policy-statement rpki {
+        term t {
+            from {
+                validation-database-instance {
+                    database RPKI1 state valid;
+                    database "RPKI 2";
+                    state invalid;
+                }
+            }
+        }
+        term inline {
+            from validation-database valid;
+        }
+    }
+}
+"#,
+        );
+        let instance = from_of(&options, 0, 0).validation_database_instance.as_ref().unwrap();
+        assert_eq!(instance.state.as_deref(), Some("invalid"));
+        assert_eq!(instance.databases.len(), 2);
+        assert_eq!(instance.databases[0].name, "RPKI1");
+        assert_eq!(instance.databases[0].state.as_deref(), Some("valid"));
+        assert_eq!(instance.databases[1].name, "RPKI 2");
+        assert_eq!(instance.databases[1].state, None);
+        assert_eq!(from_of(&options, 0, 1).validation_database_instance, None);
     }
 }
