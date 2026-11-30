@@ -64,7 +64,7 @@ pub struct Scheduler {
 
 const MODES: [&str; 5] = ["percent", "remainder", "proportion", "temporal", "shared"];
 
-fn parse_rate(words: &[&str]) -> SchedulerRate {
+pub(super) fn parse_rate(words: &[&str]) -> SchedulerRate {
     let mode = words
         .first()
         .filter(|word| MODES.contains(*word))
@@ -82,6 +82,11 @@ fn parse_rate(words: &[&str]) -> SchedulerRate {
     }
 }
 
+/// The rate written in the `<keyword>` statement of `line`.
+pub(super) fn rate_of(line: &ConfigLine, keyword: &str) -> Option<SchedulerRate> {
+    statement_words(line, keyword).map(|words| parse_rate(&words))
+}
+
 fn parse_drop_profile_map(arg: &str) -> DropProfileMap {
     let words: Vec<&str> = arg.split_whitespace().collect();
     DropProfileMap {
@@ -93,7 +98,7 @@ fn parse_drop_profile_map(arg: &str) -> DropProfileMap {
 
 fn parse_scheduler(scheduler: &ConfigLine) -> Option<Scheduler> {
     let name = scheduler.text.split_whitespace().next()?;
-    let rate = |keyword: &str| statement_words(scheduler, keyword).map(|words| parse_rate(&words));
+    let rate = |keyword: &str| rate_of(scheduler, keyword);
     let field = |keyword: &str| arg_of(scheduler, keyword).map(str::to_string);
     Some(Scheduler {
         name: name.to_string(),
