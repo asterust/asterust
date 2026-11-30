@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.5...asterust-junos-v0.5.0) - 2026-11-30
+
+### Other
+
+- Merge pull request #200 from asterust/refactor/junos-twamp-evolved-hierarchy
+- *(junos)* [**breaking**] move the Junos OS Evolved TWAMP statements to services monitoring
+
 ## [0.4.5](https://github.com/asterust/asterust/compare/asterust-junos-v0.4.4...asterust-junos-v0.4.5) - 2026-11-30
 
 ### Added
