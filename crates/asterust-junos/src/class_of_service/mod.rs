@@ -1,10 +1,10 @@
 //! `class-of-service`
 //! `class-of-service { ... }`.
 //!
-//! This reads the definitions: classifiers, code-point aliases, forwarding classes, rewrite rules, schedulers,
-//! scheduler maps and drop profiles. The statements that apply them (`interfaces`, `interface-set`,
-//! `traffic-control-profiles`, `routing-instances`, `host-outbound-traffic`, `forwarding-policy`, ...) are not
-//! extracted.
+//! This reads the definitions (classifiers, code-point aliases, forwarding classes, rewrite rules, schedulers,
+//! scheduler maps, drop profiles and traffic-control profiles) and their application to `interfaces` and
+//! `interface-set`. The other statements (`routing-instances`, `host-outbound-traffic`, `forwarding-policy`,
+//! `virtual-channels`, ...) are not extracted.
 //!
 //! # See also
 //!
@@ -14,17 +14,21 @@ mod classifier;
 mod code_point_alias;
 mod drop_profile;
 mod forwarding_class;
+mod interface;
 mod rewrite_rule;
 mod scheduler;
 mod scheduler_map;
+mod traffic_control_profile;
 
 pub use classifier::{Classifier, ClassifierClass, ClassifierEntry};
 pub use code_point_alias::CodePointAlias;
 pub use drop_profile::{DropPoint, DropProfile, DropProfileInterpolation};
 pub use forwarding_class::ForwardingClass;
+pub use interface::{AppliedMapping, AppliedProfile, CosBinding, CosInterface, CosInterfaceSet, CosSettings, CosUnit};
 pub use rewrite_rule::{RewriteClass, RewriteEntry, RewriteRule};
 pub use scheduler::{DropProfileMap, Scheduler, SchedulerRate};
 pub use scheduler_map::{SchedulerMap, SchedulerMapEntry};
+pub use traffic_control_profile::{OverheadAccounting, ProfileRate, TrafficControlProfile};
 
 use crate::{active_children, list_values, split_keyword, top_level, unquote};
 use asterust::config::{Config, ConfigLine};
@@ -32,9 +36,11 @@ use classifier::parse_classifiers;
 use code_point_alias::parse_code_point_aliases;
 use drop_profile::parse_drop_profiles;
 use forwarding_class::parse_forwarding_classes;
+use interface::parse_interfaces;
 use rewrite_rule::parse_rewrite_rules;
 use scheduler::parse_schedulers;
 use scheduler_map::parse_scheduler_maps;
+use traffic_control_profile::parse_traffic_control_profiles;
 
 /// The `class-of-service` configuration.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,6 +53,9 @@ pub struct ClassOfService {
     pub schedulers: Vec<Scheduler>,
     pub scheduler_maps: Vec<SchedulerMap>,
     pub drop_profiles: Vec<DropProfile>,
+    pub traffic_control_profiles: Vec<TrafficControlProfile>,
+    pub interfaces: Vec<CosInterface>,
+    pub interface_sets: Vec<CosInterfaceSet>,
 }
 
 /// Words of `line` after its first `skip` words, then those of its children, without list brackets.
@@ -91,6 +100,7 @@ fn code_points(list: &str) -> Vec<String> {
 /// ```
 pub fn class_of_service(config: &Config) -> Option<ClassOfService> {
     let cos = top_level(config, "class-of-service")?;
+    let (interfaces, interface_sets) = parse_interfaces(cos);
     Some(ClassOfService {
         classifiers: parse_classifiers(cos),
         code_point_aliases: parse_code_point_aliases(cos),
@@ -99,6 +109,9 @@ pub fn class_of_service(config: &Config) -> Option<ClassOfService> {
         schedulers: parse_schedulers(cos),
         scheduler_maps: parse_scheduler_maps(cos),
         drop_profiles: parse_drop_profiles(cos),
+        traffic_control_profiles: parse_traffic_control_profiles(cos),
+        interfaces,
+        interface_sets,
     })
 }
 
