@@ -1,5 +1,6 @@
 //! Bundles one parsed Junos configuration with every supported view as a field.
 
+use crate::class_of_service::{class_of_service, ClassOfService};
 use crate::firewall::{firewall, Firewall};
 use crate::interfaces::{interfaces, Interface};
 use crate::policy_options::{policy_options, PolicyOptions};
@@ -26,6 +27,7 @@ use asterust::config::{juniper, Config};
 #[derive(Clone, Debug)]
 pub struct JunosDevice {
     config: Config,
+    pub class_of_service: Option<ClassOfService>,
     pub interfaces: Vec<Interface>,
     pub protocols: Protocols,
     pub routing_instances: Vec<RoutingInstance>,
@@ -44,6 +46,7 @@ impl JunosDevice {
     /// Wraps an already-parsed [`Config`].
     pub fn from_config(config: Config) -> Self {
         Self {
+            class_of_service: class_of_service(&config),
             interfaces: interfaces(&config),
             protocols: protocols(&config),
             routing_instances: routing_instances(&config),
