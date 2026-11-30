@@ -1,7 +1,7 @@
 //! `lldp`
 //! `protocols { lldp { ... } }`.
 //!
-//! The `lldp-med` statement is not extracted.
+//! `lldp-med` is read by [`lldp_med`](super::lldp_med).
 //!
 //! # See also
 //!
@@ -83,7 +83,7 @@ pub struct Lldp {
     pub interfaces: Vec<LldpInterface>,
 }
 
-fn enabled(line: &ConfigLine) -> Option<bool> {
+pub(super) fn enabled(line: &ConfigLine) -> Option<bool> {
     if has_leaf(line, "disable") {
         Some(false)
     } else if has_leaf(line, "enable") {
@@ -93,7 +93,7 @@ fn enabled(line: &ConfigLine) -> Option<bool> {
     }
 }
 
-fn names(line: &ConfigLine, keyword: &str) -> Vec<String> {
+pub(super) fn names(line: &ConfigLine, keyword: &str) -> Vec<String> {
     args_of(line, keyword).into_iter().flat_map(list_values).collect()
 }
 
