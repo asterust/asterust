@@ -17,6 +17,24 @@ Hierarchical parsing of network device configuration, in Rust and Python.
 The core crate is pure Rust with no PyO3 (or other binding) dependency, so any tool can depend on it
 directly. Bindings and platform support live in separate crates in this workspace.
 
+## Why
+
+Most tooling reads a device configuration through a data model such as YANG or OpenConfig. That works well
+until you need a new or advanced routing feature the model doesn't cover yet, or until you have to translate
+between the statement you see in `show configuration` and the path it was mapped to. asterust takes the other
+route:
+
+- **The config as written.** The tree follows the vendor's own syntax, so a Junos `protocols bgp group` or a
+  Cisco `router ospf` block is queried by the names you already know. There is no mapping to learn.
+- **No waiting for a model.** A statement that no typed view covers yet is still in the tree and can be read
+  with the generic API. New features don't need a schema update first.
+- **Offline.** It parses saved configuration text, with no session to the device, so it suits audits, CI
+  checks and migrations.
+
+The typed views are a layer on top of the tree and only cover what has been modelled so far; a view ignores
+the statements it doesn't know. asterust doesn't replace NETCONF or YANG for pushing configuration or reading
+live state; it is for reading and analysing configuration text.
+
 ## Packages
 
 | Package | What it is | Install |
