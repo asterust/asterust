@@ -46,6 +46,8 @@ pub struct UnitFamily {
     /// `vlan-id-list` of `family bridge`: IDs and `<from>-<to>` ranges.
     pub vlan_id_list: Vec<String>,
     pub addresses: Vec<UnitAddress>,
+    /// `destination-udp-port` of a family on a UDP tunnel such as `fti`.
+    pub destination_udp_port: Option<String>,
 }
 
 pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
@@ -62,6 +64,7 @@ pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
             .flat_map(list_values)
             .collect(),
         addresses: parse_addresses(family),
+        destination_udp_port: arg_of(family, "destination-udp-port").map(str::to_string),
     }
 }
 
