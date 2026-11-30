@@ -7,7 +7,7 @@
 //!
 //! - [traceoptions (Protocols IS-IS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-protocols-isis.html)
 
-use crate::{active_children, has_leaf, named_children, split_name};
+use crate::{active_children, arg_of, has_leaf, named_children, split_name, unquote};
 use asterust::config::ConfigLine;
 
 /// A `traceoptions` block. Values are kept as written.
@@ -20,9 +20,13 @@ pub struct Traceoptions {
     pub size: Option<String>,
     /// Maximum number of trace files.
     pub files: Option<String>,
+    /// The regular expression from `match`.
+    pub match_regex: Option<String>,
     /// `Some(true)` for `world-readable`, `Some(false)` for `no-world-readable`.
     pub world_readable: Option<bool>,
     pub no_remote_trace: bool,
+    /// e.g. `all`, `error`, `verbose`; only some tracing blocks have a `level`.
+    pub level: Option<String>,
     pub flags: Vec<TraceFlag>,
 }
 
@@ -38,12 +42,22 @@ pub struct TraceFlag {
 
 /// The first active `traceoptions` block of `parent`.
 pub(crate) fn parse_traceoptions(parent: &ConfigLine) -> Option<Traceoptions> {
-    let trace = active_children(parent).find(|child| child.text == "traceoptions")?;
+    parse_named_traceoptions(parent, "traceoptions")
+}
+
+/// The first active block of `parent` called `keyword`, with the shape of `traceoptions`, e.g.
+/// `interface-traceoptions`. The file options may follow the name or be written in a block under it.
+pub(crate) fn parse_named_traceoptions(parent: &ConfigLine, keyword: &str) -> Option<Traceoptions> {
+    let trace = active_children(parent).find(|child| child.text == keyword)?;
     // `file` is read raw, since its name may be quoted and be followed by options.
-    let file = active_children(trace).find_map(|child| child.arg("file"));
-    let (name, options) = file.map_or((None, Vec::new()), |arg| {
-        let (name, rest) = split_name(arg);
-        (Some(name.to_string()), rest.split_whitespace().collect())
+    let file = active_children(trace).find(|child| child.arg("file").is_some());
+    let (name, options) = file.map_or((None, Vec::new()), |line| {
+        let (name, rest) = split_name(line.arg("file").unwrap_or_default());
+        let options = rest
+            .split_whitespace()
+            .chain(active_children(line).flat_map(|child| child.text.split_whitespace()))
+            .collect();
+        (Some(name.to_string()), options)
     });
     let option = |keyword: &str| {
         let position = options.iter().position(|word| *word == keyword)?;
@@ -60,8 +74,10 @@ pub(crate) fn parse_traceoptions(parent: &ConfigLine) -> Option<Traceoptions> {
         file: name,
         size: option("size"),
         files: option("files"),
+        match_regex: option("match").map(|regex| unquote(&regex).to_string()),
         world_readable,
         no_remote_trace: has_leaf(trace, "no-remote-trace"),
+        level: arg_of(trace, "level").map(str::to_string),
         flags: named_children(trace, "flag")
             .map(|(arg, node)| {
                 let mut words = arg

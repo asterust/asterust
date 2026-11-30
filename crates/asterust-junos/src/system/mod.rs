@@ -80,7 +80,7 @@ pub use authentication_secret::AuthenticationSecret;
 pub use auto_sw_sync::AutoSwSync;
 pub use autoinstallation::{Autoinstallation, AutoinstallationInterface};
 pub use backup_router::BackupRouter;
-pub use commit::Commit;
+pub use commit::{Commit, CommitPeer, CommitServer};
 pub use demux_options::DemuxOptions;
 pub use dynamic_profile_options::DynamicProfileOptions;
 pub use extensions::{ExtensionApplication, ExtensionProvider, Extensions, ProviderLicense};
@@ -97,13 +97,13 @@ pub use ntp::{Ntp, NtpAuthenticationKey, NtpHost};
 pub use password_options::PasswordOptions;
 pub use pixel_tracing::PixelTracing;
 pub use ports::{Auxiliary, Console, Ports};
-pub use processes::Process;
+pub use processes::{Process, SnoopingFile};
 pub use proxy::Proxy;
 pub use radius_options::RadiusOptions;
 pub use radius_server::RadiusServer;
 pub use root_authentication::RootAuthentication;
 pub use schema::Schema;
-pub use scripts::Scripts;
+pub use scripts::{ScriptArgument, ScriptFile, ScriptKind, ScriptOid, Scripts};
 pub use services::{
     AaclStatisticsProfile, DhcpLocalServer, DhcpLocalServerGroup, FlowTapDtcp, FlowTapDtcpSsh,
     LocalPolicyDecisionFunction, Netconf, NetconfSsh, OutboundSshClient, OutboundSshServer, RedundancyInterface,

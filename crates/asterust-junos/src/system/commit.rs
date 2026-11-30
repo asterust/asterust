@@ -4,11 +4,44 @@
 //! # See also
 //!
 //! - [commit (System)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/commit-edit-system-config.html)
+//! - [peers (Commit)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/peers-edit-system-config.html)
+//! - [server (Batch Commits)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/server-edit-system-commit.html)
+//! - [traceoptions (Batch Commits)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-system-commit-server.html)
 
-use crate::has_leaf;
+use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
+use crate::{active_children, arg_of, child_block, has_leaf, secret_value, unquote, Secret};
 use asterust::config::ConfigLine;
 
-/// The `system commit` options. `peers`, which carries user credentials, is not extracted.
+/// A peer under `system commit peers`. The `authentication` password is read only with the `secrets` feature.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CommitPeer {
+    /// Hostname or IP address.
+    pub name: String,
+    pub user: Option<String>,
+    /// `None` unless the `secrets` feature is enabled.
+    pub authentication: Option<Secret>,
+    pub routing_instance: Option<String>,
+}
+
+/// The `server` block of `system commit` (batch commits).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CommitServer {
+    /// Seconds between commits.
+    pub commit_interval: Option<String>,
+    pub commit_schedule_profile: Option<String>,
+    pub days_to_keep_error_logs: Option<String>,
+    pub maximum_aggregate_pool: Option<String>,
+    pub maximum_entries: Option<String>,
+    pub redirect_completion_status: bool,
+    pub retry_attempts: Option<String>,
+    pub retry_interval: Option<String>,
+    pub traceoptions: Option<Traceoptions>,
+}
+
+/// The `system commit` options. The `server` flag also covers a `server { ... }` block, read into
+/// `server_options`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Commit {
@@ -24,6 +57,38 @@ pub struct Commit {
     /// `Some(true)` for `persist-groups-inheritance`, `Some(false)` for
     /// `no-persist-groups-inheritance`.
     pub persist_groups_inheritance: Option<bool>,
+    pub peers: Vec<CommitPeer>,
+    /// The batch commit `server` statement; every option is unset for a bare `server;`.
+    pub server_options: Option<CommitServer>,
+}
+
+fn parse_server(server: &ConfigLine) -> CommitServer {
+    CommitServer {
+        commit_interval: arg_of(server, "commit-interval").map(str::to_string),
+        commit_schedule_profile: arg_of(server, "commit-schedule-profile").map(str::to_string),
+        days_to_keep_error_logs: arg_of(server, "days-to-keep-error-logs").map(str::to_string),
+        maximum_aggregate_pool: arg_of(server, "maximum-aggregate-pool").map(str::to_string),
+        maximum_entries: arg_of(server, "maximum-entries").map(str::to_string),
+        redirect_completion_status: has_leaf(server, "redirect-completion-status"),
+        retry_attempts: arg_of(server, "retry-attempts").map(str::to_string),
+        retry_interval: arg_of(server, "retry-interval").map(str::to_string),
+        traceoptions: parse_traceoptions(server),
+    }
+}
+
+fn parse_peers(commit: &ConfigLine) -> Vec<CommitPeer> {
+    child_block(commit, "peers")
+        .map(|peers| {
+            active_children(peers)
+                .map(|peer| CommitPeer {
+                    name: unquote(&peer.text).to_string(),
+                    user: arg_of(peer, "user").map(str::to_string),
+                    authentication: secret_value(arg_of(peer, "authentication")),
+                    routing_instance: arg_of(peer, "routing-instance").map(str::to_string),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub(super) fn parse_commit(commit: &ConfigLine) -> Commit {
@@ -45,6 +110,8 @@ pub(super) fn parse_commit(commit: &ConfigLine) -> Commit {
         notification: has_leaf(commit, "notification"),
         server: has_leaf(commit, "server"),
         persist_groups_inheritance,
+        peers: parse_peers(commit),
+        server_options: child_block(commit, "server").map(parse_server),
     }
 }
 
@@ -111,6 +178,73 @@ system {
         .commit
         .unwrap();
         assert_eq!(commit.persist_groups_inheritance, None);
+    }
+
+    #[test]
+    fn extracts_commit_peers_without_the_password() {
+        let commit = system(&juniper::parse_braces(
+            r#"
+system {
+    commit {
+        peers {
+            192.0.2.2 {
+                user admin;
+                authentication "$9$secret"; ## SECRET-DATA
+                routing-instance mgmt_junos;
+            }
+            node1;
+        }
+    }
+}
+"#,
+        ))
+        .unwrap()
+        .commit
+        .unwrap();
+        assert_eq!(commit.peers.len(), 2);
+        assert_eq!(commit.peers[0].name, "192.0.2.2");
+        assert_eq!(commit.peers[0].user.as_deref(), Some("admin"));
+        assert_eq!(commit.peers[0].routing_instance.as_deref(), Some("mgmt_junos"));
+        assert_eq!(
+            commit.peers[0].authentication.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$secret")
+        );
+        assert_eq!(commit.peers[1].name, "node1");
+        assert_eq!(commit.peers[1].user, None);
+    }
+
+    #[test]
+    fn extracts_the_batch_commit_server() {
+        let commit = system(&juniper::parse_braces(
+            r#"
+system {
+    commit {
+        server {
+            commit-interval 30;
+            days-to-keep-error-logs 7;
+            maximum-aggregate-pool 50;
+            maximum-entries 500;
+            redirect-completion-status;
+            traceoptions {
+                file commit-server.log;
+                flag batch;
+            }
+        }
+    }
+}
+"#,
+        ))
+        .unwrap()
+        .commit
+        .unwrap();
+        assert!(commit.server);
+        let server = commit.server_options.unwrap();
+        assert_eq!(server.commit_interval.as_deref(), Some("30"));
+        assert_eq!(server.days_to_keep_error_logs.as_deref(), Some("7"));
+        assert_eq!(server.maximum_aggregate_pool.as_deref(), Some("50"));
+        assert_eq!(server.maximum_entries.as_deref(), Some("500"));
+        assert!(server.redirect_completion_status);
+        assert_eq!(server.traceoptions.unwrap().flags[0].name, "batch");
     }
 
     #[test]
