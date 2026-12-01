@@ -99,8 +99,8 @@ pub use unit::{
     Dhcpv6Client, DuplicateProtection, EthernetSwitching, FamilyAccounting, FamilyFilter, FamilyPolicer,
     FamilySampling, InterfaceUnit, NextHopTunnel, PolicerOverhead, PppoeOptions, PppoeUnderlyingOptions,
     PrefixDelegating, RouterAdvertisementInterface, RpfCheck, ShortCycleProtection, TargetedBroadcast,
-    TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, UnnumberedAddress, VirtualGatewayEsi, VlanMap,
-    VlanTags, VlanTranslation, VrrpGroup, VrrpInheritFrom, VrrpTrack,
+    TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitRpm, UnitTunnel, UnnumberedAddress, VirtualGatewayEsi,
+    VlanMap, VlanTags, VlanTranslation, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, statement_words, toggle, top_level};
