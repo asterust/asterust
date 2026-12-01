@@ -11,6 +11,7 @@ use crate::routing_instances::{routing_instances, RoutingInstance};
 use crate::routing_options::{routing_options, RoutingOptions};
 use crate::services::{services, Services};
 use crate::system::{system, System};
+use crate::vlans::{vlans, Vlan};
 use asterust::config::{juniper, Config};
 
 /// Holds a parsed Junos `show configuration` (brace format) and every supported view of it, read once when the device
@@ -41,6 +42,7 @@ pub struct JunosDevice {
     pub applications: Option<Applications>,
     pub services: Option<Services>,
     pub system: Option<System>,
+    pub vlans: Vec<Vlan>,
 }
 
 impl JunosDevice {
@@ -63,6 +65,7 @@ impl JunosDevice {
             applications: applications(&config),
             services: services(&config),
             system: system(&config),
+            vlans: vlans(&config),
             config,
         }
     }
