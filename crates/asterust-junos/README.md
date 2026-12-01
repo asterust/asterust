@@ -31,6 +31,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `firewall` | `firewall` |
 | `forwarding_options` | `forwarding-options` |
 | `applications` | `applications` |
+| `services::rpm` | `services rpm probe` |
 | `services::rpm::twamp` | `services rpm twamp` |
 | `services::monitoring::twamp` | `services monitoring twamp` (Junos OS Evolved) |
 | `system` | `system` |
