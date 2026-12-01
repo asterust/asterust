@@ -14,6 +14,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `protocols::isis` | `protocols isis` |
 | `protocols::l2vpn` | `routing-instances <name> protocols l2vpn` |
 | `protocols::ldp` | `protocols ldp` |
+| `protocols::link_management` | `protocols link-management` |
 | `protocols::lldp` | `protocols lldp` |
 | `protocols::lldp_med` | `protocols lldp-med` |
 | `protocols::mpls` | `protocols mpls` |
