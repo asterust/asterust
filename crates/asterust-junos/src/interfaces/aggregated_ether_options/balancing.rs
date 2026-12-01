@@ -70,7 +70,7 @@ pub struct RebalancePeriodic {
     pub interval: Option<String>,
 }
 
-pub(super) fn parse_load_balance(balance: &ConfigLine) -> LoadBalance {
+pub(in crate::interfaces) fn parse_load_balance(balance: &ConfigLine) -> LoadBalance {
     let adaptive = child_block(balance, "adaptive");
     LoadBalance {
         adaptive: adaptive.is_some() || has_leaf(balance, "adaptive"),
@@ -97,7 +97,7 @@ pub(super) fn parse_dlb(dlb: &ConfigLine) -> Dlb {
     }
 }
 
-pub(super) fn parse_link_protection(protection: &ConfigLine) -> LinkProtection {
+pub(in crate::interfaces) fn parse_link_protection(protection: &ConfigLine) -> LinkProtection {
     LinkProtection {
         disable: has_leaf(protection, "disable"),
         revertive: if has_leaf(protection, "revertive") {

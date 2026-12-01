@@ -34,9 +34,12 @@ mod esi;
 mod ether_options;
 mod hierarchical_scheduler;
 mod hold_time;
+mod interface_range;
+mod interface_set;
 mod keepalives;
 mod layer2_policer;
 mod link_degrade_monitor;
+mod logical_tunnel_options;
 mod multi_chassis_protection;
 mod optics_options;
 mod otn_options;
@@ -54,11 +57,14 @@ pub use esi::{Esi, EsiAutoDerive, EsiDfElectionType, EsiDfGranularity, EsiPrefer
 pub use ether_options::{
     EtherOptions, EthernetSwitchForwardingClass, EthernetSwitchPolicer, EthernetSwitchProfile, Ieee8023ad,
 };
-pub use hierarchical_scheduler::HierarchicalScheduler;
+pub use hierarchical_scheduler::{hierarchical_scheduler, HierarchicalScheduler};
 pub use hold_time::HoldTime;
+pub use interface_range::{interface_ranges, InterfaceRange, MemberRange};
+pub use interface_set::{interface_sets, InterfaceSet, InterfaceSetMember};
 pub use keepalives::Keepalives;
 pub use layer2_policer::Layer2Policer;
 pub use link_degrade_monitor::{LinkDegradeMonitor, LinkDegradeThresholds};
+pub use logical_tunnel_options::{logical_tunnel_options, LogicalTunnelOptions};
 pub use multi_chassis_protection::MultiChassisProtection;
 pub use optics_options::{OpticsApplication, OpticsLowLight, OpticsOptions};
 pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, PreemptiveFastReroute, SignalDegrade};
@@ -143,6 +149,9 @@ pub struct Interface {
     pub units: Vec<InterfaceUnit>,
 }
 
+/// Blocks written directly under `interfaces` that are not interfaces.
+const GLOBAL_BLOCKS: [&str; 2] = ["hierarchical-scheduler", "logical-tunnel-options"];
+
 /// Returns every interface under the top-level `interfaces` block.
 ///
 /// # Examples
@@ -162,7 +171,7 @@ pub fn interfaces(config: &Config) -> Vec<Interface> {
     };
     // Interface names have no spaces; this skips `apply-groups`, `interface-range <x>` and similar.
     active_children(root)
-        .filter(|c| !c.text.contains(' '))
+        .filter(|c| !c.text.contains(' ') && !GLOBAL_BLOCKS.contains(&c.text.as_str()))
         .map(parse_interface)
         .collect()
 }
@@ -457,6 +466,39 @@ interfaces {
         assert!(!reth.bypass_queuing_chip && reth.gratuitous_arp_reply.is_none() && reth.traps.is_none());
         assert!(reth.hierarchical_scheduler.is_none() && reth.layer2_policer.is_none() && reth.es_options.is_none());
         assert!(xe.redundant_ether_options.is_none());
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn global_blocks_are_not_interfaces() {
+        let config = juniper::parse_braces(
+            r#"
+interfaces {
+    hierarchical-scheduler {
+        implicit-hierarchy;
+        maximum-hierarchy-levels 3;
+    }
+    logical-tunnel-options {
+        per-unit-mac-disable;
+    }
+    interface-range r1 {
+        member ge-0/0/1;
+    }
+    ge-0/0/0 {
+        mtu 9000;
+    }
+}
+"#,
+        );
+        let names: Vec<_> = interfaces(&config).into_iter().map(|i| i.name).collect();
+        assert_eq!(names, ["ge-0/0/0"]);
+        let scheduler = hierarchical_scheduler(&config).unwrap();
+        assert!(scheduler.implicit_hierarchy);
+        assert_eq!(scheduler.maximum_hierarchy_levels.as_deref(), Some("3"));
+        assert!(hierarchical_scheduler(&juniper::parse_braces(
+            "interfaces {\n    ge-0/0/0 {\n        disable;\n    }\n}\n"
+        ))
+        .is_none());
     }
 
     #[test]
