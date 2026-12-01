@@ -76,7 +76,8 @@ pub use pcep::{Pcep, PcepPce, PcepPceGroup, PcepPceType};
 pub use pim::{
     Pim, PimAnycast, PimAnycastRp, PimAutoRp, PimBfd, PimBidirectionalRp, PimBootstrapFamily, PimDfElection,
     PimEmbeddedRp, PimFamily, PimGracefulRestart, PimInterface, PimLimits, PimLimitsFamily, PimLocalRp,
-    PimLocalRpFamily, PimLocalRpOptions, PimMultipleTriggeredJoins, PimRp, PimStaticRp,
+    PimLocalRpFamily, PimLocalRpOptions, PimMultipleTriggeredJoins, PimRp, PimRpfSelection, PimRpfSelectionEntry,
+    PimRpfSource, PimStaticRp,
 };
 pub use rsvp::{Rsvp, RsvpBypass, RsvpGracefulRestart, RsvpInterface, RsvpLinkProtection, RsvpPreemption};
 pub use source_packet_routing::{PathSegmentList, SegmentHop, SegmentList, SourcePacketRouting, SourceRoutingPath};
