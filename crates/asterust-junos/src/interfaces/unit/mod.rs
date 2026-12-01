@@ -22,6 +22,7 @@
 //! - [demux-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-options-edit-interfaces.html)
 //! - [demux (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-edit-interfaces.html)
 //! - [advisory-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/advisory-options-edit-interfaces-unit.html)
+//! - [targeted-distribution (aggregated Ethernet)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/targeted-distribution-ae-interfaces.html)
 //! - [targeted-distribution](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/targeted-distribution-edit-interfaces.html)
 //! - [pppoe-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pppoe-options-edit-interfaces.html)
 //! - [pppoe-underlying-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pppoe-underlying-options-edit-interfaces-pppoe.html)
@@ -97,6 +98,10 @@ pub struct InterfaceUnit {
     pub advisory_options: Option<AdvisoryOptions>,
     /// `replicate` or `scale`.
     pub targeted_distribution: Option<String>,
+    /// From `targeted-distribution { primary-list }`.
+    pub targeted_distribution_primary_list: Option<String>,
+    /// From `targeted-distribution { backup-list }`.
+    pub targeted_distribution_backup_list: Option<String>,
     pub accept_source_mac: Vec<AcceptedMac>,
     pub policer_overhead: Option<PolicerOverhead>,
     pub alias: Option<String>,
@@ -193,6 +198,12 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
             .collect(),
         advisory_options: child_block(unit, "advisory-options").map(parse_advisory_options),
         targeted_distribution: arg_of(unit, "targeted-distribution").map(str::to_string),
+        targeted_distribution_primary_list: child_block(unit, "targeted-distribution")
+            .and_then(|block| arg_of(block, "primary-list"))
+            .map(str::to_string),
+        targeted_distribution_backup_list: child_block(unit, "targeted-distribution")
+            .and_then(|block| arg_of(block, "backup-list"))
+            .map(str::to_string),
         accept_source_mac: parse_accept_source_mac(unit),
         policer_overhead: child_block(unit, "policer-overhead").map(parse_policer_overhead),
         alias: arg_of(unit, "alias").map(str::to_string),
