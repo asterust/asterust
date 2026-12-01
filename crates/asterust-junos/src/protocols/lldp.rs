@@ -93,6 +93,12 @@ pub(super) fn enabled(line: &ConfigLine) -> Option<bool> {
     }
 }
 
+/// The `interface` entries of `line`, with `interface [ a b ]` expanded to one entry per name.
+pub(super) fn interface_entries(line: &ConfigLine) -> impl Iterator<Item = (String, &ConfigLine)> {
+    named_children(line, "interface")
+        .flat_map(|(name, block)| list_values(name).into_iter().map(move |name| (name, block)))
+}
+
 pub(super) fn names(line: &ConfigLine, keyword: &str) -> Vec<String> {
     args_of(line, keyword).into_iter().flat_map(list_values).collect()
 }
@@ -128,9 +134,13 @@ fn parse_interface(name: &str, interface: &ConfigLine) -> LldpInterface {
 /// assert_eq!(lldp.interfaces[1].name, "ge-1/1/1");
 /// ```
 pub fn lldp(config: &Config) -> Option<Lldp> {
-    let lldp = child_block(top_level(config, "protocols")?, "lldp")?;
+    child_block(top_level(config, "protocols")?, "lldp").map(parse_lldp)
+}
+
+/// The `lldp` block `lldp`, as written under `protocols` or `routing-instances <name> protocols`.
+pub(crate) fn parse_lldp(lldp: &ConfigLine) -> Lldp {
     let field = |keyword: &str| arg_of(lldp, keyword).map(str::to_string);
-    Some(Lldp {
+    Lldp {
         enabled: enabled(lldp),
         advertisement_interval: field("advertisement-interval"),
         hold_multiplier: field("hold-multiplier"),
@@ -156,10 +166,10 @@ pub fn lldp(config: &Config) -> Option<Lldp> {
         tlv_select: names(lldp, "tlv-select"),
         vlan_name_tlv_option: field("vlan-name-tlv-option"),
         traceoptions: parse_traceoptions(lldp),
-        interfaces: named_children(lldp, "interface")
-            .map(|(name, interface)| parse_interface(name, interface))
+        interfaces: interface_entries(lldp)
+            .map(|(name, interface)| parse_interface(&name, interface))
             .collect(),
-    })
+    }
 }
 
 #[cfg(test)]
@@ -228,6 +238,19 @@ protocols {
 
     fn lldp_of(text: &str) -> Lldp {
         lldp(&juniper::parse_braces(text)).unwrap()
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn interface_lists_expand_to_one_entry_per_name() {
+        let lldp = lldp(&juniper::parse_braces(
+            "protocols {\n    lldp {\n        interface [ ge-0/0/0 ge-0/0/1 ];\n        interface xe-0/0/0 {\n            disable;\n        }\n    }\n}\n",
+        ))
+        .unwrap();
+        let names: Vec<_> = lldp.interfaces.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["ge-0/0/0", "ge-0/0/1", "xe-0/0/0"]);
+        assert_eq!(lldp.interfaces[1].enabled, None);
+        assert_eq!(lldp.interfaces[2].enabled, Some(false));
     }
 
     #[test]

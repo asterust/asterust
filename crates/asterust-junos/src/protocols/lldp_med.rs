@@ -8,8 +8,8 @@
 //!
 //! - [Device Discovery using LLDP and LLDP-MED](https://networkingdocs.hpe.com/documentation/us/en/software/junos/user-access/topics/topic-map/device-discovery-using-lldp-lldp-med.html)
 
-use super::lldp::{enabled, names};
-use crate::{active_children, arg_of, child_block, named_children, split_name, top_level};
+use super::lldp::{enabled, interface_entries, names};
+use crate::{active_children, arg_of, child_block, split_name, top_level};
 use asterust::config::{Config, ConfigLine};
 
 /// A `ca-type <type> ca-value <value>` element of a civic address.
@@ -112,8 +112,8 @@ pub fn lldp_med(config: &Config) -> Option<LldpMed> {
         fast_start: arg_of(med, "fast-start").map(str::to_string),
         tlv_filter: names(med, "tlv-filter"),
         tlv_select: names(med, "tlv-select"),
-        interfaces: named_children(med, "interface")
-            .map(|(name, interface)| parse_interface(name, interface))
+        interfaces: interface_entries(med)
+            .map(|(name, interface)| parse_interface(&name, interface))
             .collect(),
     })
 }
@@ -170,6 +170,17 @@ protocols {
 
     fn med(text: &str) -> LldpMed {
         lldp_med(&juniper::parse_braces(text)).unwrap()
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn interface_lists_expand_to_one_entry_per_name() {
+        let med = lldp_med(&juniper::parse_braces(
+            "protocols {\n    lldp-med {\n        interface [ ge-0/0/0 ge-0/0/1 ];\n    }\n}\n",
+        ))
+        .unwrap();
+        let names: Vec<_> = med.interfaces.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["ge-0/0/0", "ge-0/0/1"]);
     }
 
     #[test]
