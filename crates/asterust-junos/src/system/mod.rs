@@ -18,6 +18,8 @@
 //! - [pic-console-authentication](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pic-console-authentication-edit-system.html)
 //! - [boot-loader-authentication](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/boot-loader-authentication-edit-system.html)
 //! - [device-authentication](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/device-authentication-edit-system.html)
+//! - [auto-configuration (System)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/auto-configuration-edit-system-security.html)
+//! - [vnf-license-supplement](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vnf-license-supplement.html)
 //! - [allow-v4mapped-packets](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/allow-v4mapped-packets.html)
 //! - [arp-enhanced-scale](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/arp-enhanced-scale.html)
 //! - [no-redirects-ipv6 (IPv6 Traffic)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-redirects-ipv6.html)
@@ -158,11 +160,14 @@ pub use services::{
 };
 pub use snapshot::{Snapshot, SnapshotRecovery};
 pub use static_host_mapping::StaticHostMapping;
-pub use syslog::{GrpcReplay, Syslog, SyslogArchive, SyslogHost, SyslogRule, SyslogStructuredData, SyslogTarget};
+pub use syslog::{
+    GrpcReplay, Syslog, SyslogArchive, SyslogHost, SyslogRule, SyslogStructuredData, SyslogTarget, SyslogTlsDetails,
+};
 pub use tacplus_options::TacplusOptions;
 pub use tacplus_server::TacplusServer;
 pub use tracing::Tracing;
 
+use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{
     active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, toggle, top_level, unquote,
 };
@@ -283,6 +288,10 @@ pub struct System {
     pub password_options: Option<PasswordOptions>,
     pub radius_options: Option<RadiusOptions>,
     pub tacplus_options: Option<TacplusOptions>,
+    /// The `traceoptions` of `auto-configuration`.
+    pub auto_configuration_traceoptions: Option<Traceoptions>,
+    /// The lines of `vnf-license-supplement { ... }`, as written.
+    pub vnf_license_supplements: Vec<String>,
     pub configuration: Option<ConfigurationInput>,
     pub configuration_database: Option<ConfigurationDatabase>,
     pub export_format: Option<ExportFormat>,
@@ -414,6 +423,10 @@ pub fn system(config: &Config) -> Option<System> {
         password_options: child_block(system, "password-options").map(parse_password_options),
         radius_options: child_block(system, "radius-options").map(parse_radius_options),
         tacplus_options: child_block(system, "tacplus-options").map(parse_tacplus_options),
+        auto_configuration_traceoptions: child_block(system, "auto-configuration").and_then(parse_traceoptions),
+        vnf_license_supplements: child_block(system, "vnf-license-supplement")
+            .map(|supplement| active_children(supplement).map(|line| line.text.clone()).collect())
+            .unwrap_or_default(),
         configuration: child_block(system, "configuration").map(parse_configuration),
         configuration_database: child_block(system, "configuration-database").map(parse_configuration_database),
         export_format: child_block(system, "export-format").map(parse_export_format),
@@ -732,6 +745,19 @@ system {
         assert_eq!(system.rng, None);
         assert_eq!(system.saved_core_context, None);
         assert!(system.offline_nodes.is_empty());
+    }
+
+    #[test]
+    fn extracts_auto_configuration_traceoptions_and_vnf_license_supplements() {
+        let system = system(&juniper::parse_braces(
+            "system {\n    auto-configuration {\n        traceoptions {\n            file autoconf.log;\n            level info;\n        }\n    }\n    vnf-license-supplement {\n        gnf1 augmented-ssrn-1;\n    }\n}\n",
+        ))
+        .unwrap();
+        assert_eq!(
+            system.auto_configuration_traceoptions.unwrap().level.as_deref(),
+            Some("info")
+        );
+        assert_eq!(system.vnf_license_supplements, ["gnf1 augmented-ssrn-1"]);
     }
 
     #[test]
