@@ -15,13 +15,26 @@
 //! - [source-filtering](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/source-filtering-edit-interfaces.html)
 //! - [speed (MX Series DPC)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/speed-edit-interfaces-gigether-options.html)
 //! - [link-mode](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/link-mode-edit-interfaces-qfx-series.html)
+//! - [ieee-802-3az-eee](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ieee-802-3az-eee-interfaces.html)
+//! - [autostate-exclude](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/autostate-exclude-edit-interfaces-ether-options.html)
+//! - [configured-flow-control](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/configured-flow-control-edit-interfaces-qfx-series.html)
+//! - [redundant-parent (Interfaces Gigabit Ethernet)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-edit-redundant-parent-gigabit-ethernet.html)
+//! - [redundant-parent (Interfaces Fast Ethernet)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-edit-redundant-parent-fast-ethernet.html)
+//! - [mru (Gigabit Ethernet Options)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-gigether-options-mru.html)
+//! - [loopback-remote](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-gigether-options-loopback-remote.html)
+//! - [ignore-l3-incompletes](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ignore-l3-incompletes-edit-interfaces.html)
+//! - [ingress-rate-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ingress-rate-limit-edit-interfaces.html)
+//! - [source-address-filter](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/source-address-filter-edit-interfaces.html)
 //! - [fec (ether)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-ether-options-fec.html)
 
+mod ethernet_switch_profile;
 mod ieee_802_3ad;
 
+pub(in crate::interfaces) use ethernet_switch_profile::parse_ethernet_switch_profile;
+pub use ethernet_switch_profile::{EthernetSwitchForwardingClass, EthernetSwitchPolicer, EthernetSwitchProfile};
 pub use ieee_802_3ad::Ieee8023ad;
 
-use crate::{arg_of, child_block, has_leaf, statement_words, toggle, value_after};
+use crate::{arg_of, args_of, child_block, has_leaf, list_values, statement_words, toggle, value_after};
 use asterust::config::ConfigLine;
 use ieee_802_3ad::parse_ieee_802_3ad;
 
@@ -48,6 +61,34 @@ pub struct EtherOptions {
     pub ieee_802_3ad: Option<Ieee8023ad>,
     pub mdi_mode: Option<String>,
     pub no_auto_mdix: bool,
+    pub autostate_exclude: bool,
+    pub ieee_802_3az_eee: bool,
+    /// `Some(true)` for `on`, from `configured-flow-control { rx-buffers }`.
+    pub configured_flow_control_rx_buffers: Option<bool>,
+    /// `Some(true)` for `on`, from `configured-flow-control { tx-buffers }`.
+    pub configured_flow_control_tx_buffers: Option<bool>,
+    pub ethernet_switch_profile: Option<EthernetSwitchProfile>,
+    /// The redundant Ethernet interface the interface is a child of, from `redundant-parent`.
+    pub redundant_parent: Option<String>,
+    pub mru: Option<String>,
+    pub loopback_remote: bool,
+    pub ignore_l3_incompletes: bool,
+    /// From `fastether-options { ingress-rate-limit }`.
+    pub ingress_rate_limit: Option<String>,
+    /// The MAC addresses of `source-address-filter`.
+    pub source_address_filter: Vec<String>,
+}
+
+/// The MAC addresses of `source-address-filter { mac-address; }` or `source-address-filter <mac>;`.
+pub(super) fn source_address_filter(options: &ConfigLine) -> Vec<String> {
+    let mut found: Vec<String> = args_of(options, "source-address-filter")
+        .into_iter()
+        .flat_map(list_values)
+        .collect();
+    if let Some(filter) = child_block(options, "source-address-filter") {
+        found.extend(crate::active_children(filter).map(|c| c.text.clone()));
+    }
+    found
 }
 
 pub(super) fn parse_ether_options(interface: &ConfigLine) -> Option<EtherOptions> {
@@ -56,6 +97,7 @@ pub(super) fn parse_ether_options(interface: &ConfigLine) -> Option<EtherOptions
         .find_map(|name| child_block(interface, name))?;
     let negotiation =
         statement_words(options, "auto-negotiation").or_else(|| statement_words(options, "no-auto-negotiation"));
+    let flow_control = child_block(options, "configured-flow-control");
     Some(EtherOptions {
         auto_negotiation: toggle(options, "auto-negotiation"),
         remote_fault: negotiation.and_then(|words| value_after(&words, "remote-fault")),
@@ -68,6 +110,17 @@ pub(super) fn parse_ether_options(interface: &ConfigLine) -> Option<EtherOptions
         ieee_802_3ad: parse_ieee_802_3ad(options),
         mdi_mode: arg_of(options, "mdi-mode").map(str::to_string),
         no_auto_mdix: has_leaf(options, "no-auto-mdix"),
+        autostate_exclude: has_leaf(options, "autostate-exclude"),
+        ieee_802_3az_eee: has_leaf(options, "ieee-802-3az-eee"),
+        configured_flow_control_rx_buffers: flow_control.and_then(|f| arg_of(f, "rx-buffers")).map(|v| v == "on"),
+        configured_flow_control_tx_buffers: flow_control.and_then(|f| arg_of(f, "tx-buffers")).map(|v| v == "on"),
+        ethernet_switch_profile: child_block(options, "ethernet-switch-profile").map(parse_ethernet_switch_profile),
+        redundant_parent: arg_of(options, "redundant-parent").map(str::to_string),
+        mru: arg_of(options, "mru").map(str::to_string),
+        loopback_remote: has_leaf(options, "loopback-remote"),
+        ignore_l3_incompletes: has_leaf(options, "ignore-l3-incompletes"),
+        ingress_rate_limit: arg_of(options, "ingress-rate-limit").map(str::to_string),
+        source_address_filter: source_address_filter(options),
     })
 }
 
@@ -164,6 +217,69 @@ interfaces {
         let bundle = options.ieee_802_3ad.as_ref().unwrap();
         assert_eq!(bundle.aggregated_interface.as_deref(), Some("ae2"));
         assert_eq!(bundle.role.as_deref(), Some("backup"));
+    }
+
+    #[test]
+    fn extracts_the_other_ethernet_options() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    ge-0/0/5 {
+        gigether-options {
+            redundant-parent reth0;
+            mru 9216;
+            loopback-remote;
+            ignore-l3-incompletes;
+            source-address-filter {
+                00:11:22:33:44:55;
+                00:11:22:33:44:66;
+            }
+        }
+    }
+    fe-0/0/6 {
+        fastether-options {
+            ingress-rate-limit 100;
+            redundant-parent reth1;
+        }
+    }
+    xe-0/0/7 {
+        ether-options {
+            ieee-802-3az-eee;
+            autostate-exclude;
+            configured-flow-control {
+                rx-buffers on;
+                tx-buffers off;
+            }
+            802.3ad {
+                ae3;
+                link-protection-sub-group grp1;
+            }
+        }
+    }
+}
+"#,
+        ));
+        let gig = ifaces[0].ether_options.as_ref().unwrap();
+        assert_eq!(gig.redundant_parent.as_deref(), Some("reth0"));
+        assert_eq!(gig.mru.as_deref(), Some("9216"));
+        assert!(gig.loopback_remote);
+        assert!(gig.ignore_l3_incompletes);
+        assert_eq!(gig.source_address_filter, ["00:11:22:33:44:55", "00:11:22:33:44:66"]);
+        let fast = ifaces[1].ether_options.as_ref().unwrap();
+        assert_eq!(fast.ingress_rate_limit.as_deref(), Some("100"));
+        assert_eq!(fast.redundant_parent.as_deref(), Some("reth1"));
+        let xe = ifaces[2].ether_options.as_ref().unwrap();
+        assert!(xe.ieee_802_3az_eee);
+        assert!(xe.autostate_exclude);
+        assert_eq!(xe.configured_flow_control_rx_buffers, Some(true));
+        assert_eq!(xe.configured_flow_control_tx_buffers, Some(false));
+        assert_eq!(
+            xe.ieee_802_3ad.as_ref().unwrap().link_protection_sub_group.as_deref(),
+            Some("grp1")
+        );
+        assert!(!gig.autostate_exclude);
+        assert_eq!(gig.configured_flow_control_rx_buffers, None);
+        assert!(gig.ethernet_switch_profile.is_none());
     }
 
     #[test]

@@ -3,9 +3,13 @@
 //!
 //! # See also
 //!
+//! - [aggregate-wait-time](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-edit-aggregate-wait-time.html)
+//! - [sync-reset](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-aggregated-ether-options-lacp-sync-reset.html)
+//! - [link-protection](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/link-protection-edit-interfaces.html)
 //! - [lacp (Aggregated Ethernet)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/lacp-edit-interfaces-aggregated-ethernet-qfx-series.html)
 
-use crate::{arg_of, has_leaf};
+use super::balancing::{parse_link_protection, LinkProtection};
+use crate::{arg_of, child_block, has_leaf};
 use asterust::config::ConfigLine;
 
 /// The `lacp` settings of an aggregated Ethernet bundle.
@@ -22,6 +26,11 @@ pub struct Lacp {
     pub force_up: bool,
     pub fast_failover: bool,
     pub accept_data: bool,
+    /// Seconds.
+    pub aggregate_wait_time: Option<String>,
+    /// `enable` or `disable`.
+    pub sync_reset: Option<String>,
+    pub link_protection: Option<LinkProtection>,
 }
 
 pub(super) fn parse_lacp(lacp: &ConfigLine) -> Lacp {
@@ -37,5 +46,8 @@ pub(super) fn parse_lacp(lacp: &ConfigLine) -> Lacp {
         force_up: has_leaf(lacp, "force-up"),
         fast_failover: has_leaf(lacp, "fast-failover"),
         accept_data: has_leaf(lacp, "accept-data"),
+        aggregate_wait_time: arg_of(lacp, "aggregate-wait-time").map(str::to_string),
+        sync_reset: arg_of(lacp, "sync-reset").map(str::to_string),
+        link_protection: child_block(lacp, "link-protection").map(parse_link_protection),
     }
 }
