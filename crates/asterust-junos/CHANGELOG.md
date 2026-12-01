@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.13](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.12...asterust-junos-v0.5.13) - 2026-12-01
+
+### Added
+
+- *(junos)* read lldp inside routing instances and LLDP interface lists
+- *(junos)* read more tunnel statements of an interface unit
+- *(junos)* read more family statements of an interface unit
+- *(junos)* read more unit-level interface statements
+
+### Other
+
+- Merge pull request #243 from asterust/feat/junos-interfaces-family-statements
+
 ## [0.5.12](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.11...asterust-junos-v0.5.12) - 2026-12-01
 
 ### Added
