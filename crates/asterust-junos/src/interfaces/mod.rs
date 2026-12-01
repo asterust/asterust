@@ -24,10 +24,15 @@ mod otn_options;
 mod tca;
 mod unit;
 
-pub use aggregated_ether_options::{AggregatedEtherOptions, BfdDamping, BfdLivenessDetection, Lacp, McAe, McAeEvents};
+pub use aggregated_ether_options::{
+    AggregatedEtherOptions, BfdDamping, BfdLivenessDetection, Dlb, Lacp, LinkProtection, LinkProtectionSubGroup,
+    LoadBalance, McAe, McAeEvents, RebalancePeriodic,
+};
 pub use auto_configure::{AutoConfigure, AutoConfigureProfile, AutoConfigureRanges};
 pub use esi::{Esi, EsiAutoDerive, EsiDfElectionType, EsiDfGranularity, EsiPreference, EsiSystemMac};
-pub use ether_options::{EtherOptions, Ieee8023ad};
+pub use ether_options::{
+    EtherOptions, EthernetSwitchForwardingClass, EthernetSwitchPolicer, EthernetSwitchProfile, Ieee8023ad,
+};
 pub use hold_time::HoldTime;
 pub use link_degrade_monitor::{LinkDegradeMonitor, LinkDegradeThresholds};
 pub use optics_options::{OpticsApplication, OpticsLowLight, OpticsOptions};
