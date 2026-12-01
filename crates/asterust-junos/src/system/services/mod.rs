@@ -33,7 +33,13 @@ mod webapi;
 mod xnm_clear_text;
 mod xnm_ssl;
 
-pub use dhcp_local_server::{DhcpLocalServer, DhcpLocalServerGroup};
+pub use dhcp_local_server::{
+    DhcpActiveLeasequery, DhcpActiveLeasequeryLimits, DhcpAuthentication, DhcpBfd, DhcpBulkLeasequery,
+    DhcpClassificationKey, DhcpDelay, DhcpDualStackGroup, DhcpDynamicProfile, DhcpDynamicServerGroup,
+    DhcpDynamicServerInterface, DhcpFingerprintServer, DhcpFingerprintServerGroup, DhcpGroupInterface,
+    DhcpInterfaceTag, DhcpLeaseTimeValidation, DhcpLivenessDetection, DhcpLocalServer, DhcpLocalServerGroup, DhcpMatch,
+    DhcpOptions, DhcpOverrides, DhcpReconfigure, DhcpShortCycleProtection, DhcpUsernameInclude,
+};
 pub use dns::{Dns, DnsCacheEntry, DnsDomain, DnsProxy, DnsView, Dnssec};
 pub use dynamic_dns::DynamicDnsClient;
 pub use extension_service::{ExtensionService, GrpcService, GrpcSsl, JetNotification};
