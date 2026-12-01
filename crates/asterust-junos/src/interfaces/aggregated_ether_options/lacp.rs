@@ -33,7 +33,7 @@ pub struct Lacp {
     pub link_protection: Option<LinkProtection>,
 }
 
-pub(super) fn parse_lacp(lacp: &ConfigLine) -> Lacp {
+pub(in crate::interfaces) fn parse_lacp(lacp: &ConfigLine) -> Lacp {
     Lacp {
         mode: ["active", "passive"]
             .iter()

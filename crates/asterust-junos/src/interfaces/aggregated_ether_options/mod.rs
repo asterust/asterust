@@ -31,7 +31,7 @@ use balancing::{
     parse_dlb, parse_link_protection, parse_link_protection_sub_groups, parse_load_balance, parse_rebalance_periodic,
 };
 use bfd_liveness_detection::parse_bfd_liveness_detection;
-use lacp::parse_lacp;
+pub(in crate::interfaces) use lacp::parse_lacp;
 use mc_ae::parse_mc_ae;
 
 /// The `aggregated-ether-options` of an aggregated Ethernet interface.

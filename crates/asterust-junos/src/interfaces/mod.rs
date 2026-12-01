@@ -10,17 +10,37 @@
 //! - [vlan-tagging](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-tagging-edit-interfaces.html)
 //! - [flexible-vlan-tagging](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/flexible-vlan-tagging-edit-interfaces.html)
 //! - [native-vlan-id](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/native-vlan-id-edit-interfaces-qfx-series.html)
+//! - [bypass-queuing-chip](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bypass-queuing-chip-edit-interfaces.html)
+//! - [cascade-port](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/cascade-port-edit-interfaces.html)
+//! - [no-per-unit-scheduler](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-per-unit-scheduler-edit-interfaces-cs-cos.html)
+//! - [stacked-vlan-tagging](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/stacked-vlan-tagging-edit-interfaces.html)
+//! - [oam-on-svlan](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/oam-on-svlan-edit-interfaces.html)
+//! - [promiscuous-mode](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-edit-promiscuous-mode.html)
+//! - [no-native-vlan-insert](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-native-vlan-insert.html)
+//! - [shared-scheduler](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/shared-scheduler-edit-interfaces.html)
+//! - [unidirectional](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/unidirectional-edit-interfaces.html)
+//! - [gratuitous-arp-reply](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/gratuitous-arp-reply-edit-interfaces-qfx-series.html)
+//! - [traps](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traps-edit-interfaces.html)
+//! - [input-native-vlan-push](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/input-native-vlan-push-edit-interfaces.html)
+//! - [number-of-sub-ports](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/number-of-subports.html)
+//! - [accounting-profile](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/accounting-profile-edit-interfaces.html)
 //! - [per-unit-scheduler](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/per-unit-scheduler-edit-interfaces.html)
 //! - [no-gratuitous-arp-request](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-gratuitous-arp-request-edit-interfaces-port-security.html)
 
 mod aggregated_ether_options;
 mod auto_configure;
+mod es_options;
 mod esi;
 mod ether_options;
+mod hierarchical_scheduler;
 mod hold_time;
+mod keepalives;
+mod layer2_policer;
 mod link_degrade_monitor;
+mod multi_chassis_protection;
 mod optics_options;
 mod otn_options;
+mod redundant_ether_options;
 mod tca;
 mod unit;
 
@@ -29,14 +49,20 @@ pub use aggregated_ether_options::{
     LoadBalance, McAe, McAeEvents, RebalancePeriodic,
 };
 pub use auto_configure::{AutoConfigure, AutoConfigureProfile, AutoConfigureRanges};
+pub use es_options::EsOptions;
 pub use esi::{Esi, EsiAutoDerive, EsiDfElectionType, EsiDfGranularity, EsiPreference, EsiSystemMac};
 pub use ether_options::{
     EtherOptions, EthernetSwitchForwardingClass, EthernetSwitchPolicer, EthernetSwitchProfile, Ieee8023ad,
 };
+pub use hierarchical_scheduler::HierarchicalScheduler;
 pub use hold_time::HoldTime;
+pub use keepalives::Keepalives;
+pub use layer2_policer::Layer2Policer;
 pub use link_degrade_monitor::{LinkDegradeMonitor, LinkDegradeThresholds};
+pub use multi_chassis_protection::MultiChassisProtection;
 pub use optics_options::{OpticsApplication, OpticsLowLight, OpticsOptions};
 pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, PreemptiveFastReroute, SignalDegrade};
+pub use redundant_ether_options::RedundantEtherOptions;
 pub use tca::Tca;
 pub use unit::{
     AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit,
@@ -44,16 +70,22 @@ pub use unit::{
     VlanTags, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 
-use crate::{active_children, arg_of, child_block, has_leaf, named_children, top_level};
+use crate::{active_children, arg_of, child_block, has_leaf, named_children, toggle, top_level};
 use aggregated_ether_options::parse_aggregated_ether_options;
 use asterust::config::{Config, ConfigLine};
 use auto_configure::parse_auto_configure;
+use es_options::parse_es_options;
 use esi::parse_esi;
 use ether_options::parse_ether_options;
+use hierarchical_scheduler::parse_hierarchical_scheduler;
 use hold_time::parse_hold_time;
+use keepalives::parse_keepalives;
+use layer2_policer::parse_layer2_policer;
 use link_degrade_monitor::parse_link_degrade_monitor;
+use multi_chassis_protection::parse_multi_chassis_protection;
 use optics_options::parse_optics_options;
 use otn_options::parse_otn_options;
+use redundant_ether_options::parse_redundant_ether_options;
 use unit::parse_unit;
 
 /// A physical or loopback interface such as `ge-0/0/0` or `lo0`.
@@ -83,6 +115,30 @@ pub struct Interface {
     pub optics_options: Option<OpticsOptions>,
     pub otn_options: Option<OtnOptions>,
     pub link_degrade_monitor: Option<LinkDegradeMonitor>,
+    pub bypass_queuing_chip: bool,
+    pub cascade_port: bool,
+    pub no_per_unit_scheduler: bool,
+    pub no_keepalives: bool,
+    pub stacked_vlan_tagging: bool,
+    pub oam_on_svlan: bool,
+    pub promiscuous_mode: bool,
+    pub no_native_vlan_insert: bool,
+    pub shared_scheduler: bool,
+    pub unidirectional: bool,
+    /// `Some(true)` for `gratuitous-arp-reply`, `Some(false)` for `no-gratuitous-arp-reply`.
+    pub gratuitous_arp_reply: Option<bool>,
+    /// `Some(true)` for `traps`, `Some(false)` for `no-traps`.
+    pub traps: Option<bool>,
+    /// `Some(true)` for `input-native-vlan-push enable`, `Some(false)` for `disable`.
+    pub input_native_vlan_push: Option<bool>,
+    pub number_of_sub_ports: Option<String>,
+    pub accounting_profile: Option<String>,
+    pub keepalives: Option<Keepalives>,
+    pub hierarchical_scheduler: Option<HierarchicalScheduler>,
+    pub layer2_policer: Option<Layer2Policer>,
+    pub redundant_ether_options: Option<RedundantEtherOptions>,
+    pub es_options: Option<EsOptions>,
+    pub multi_chassis_protection: Option<MultiChassisProtection>,
     pub esi: Option<Esi>,
     pub units: Vec<InterfaceUnit>,
 }
@@ -132,6 +188,27 @@ fn parse_interface(line: &ConfigLine) -> Interface {
         optics_options: child_block(line, "optics-options").map(parse_optics_options),
         otn_options: child_block(line, "otn-options").map(parse_otn_options),
         link_degrade_monitor: child_block(line, "link-degrade-monitor").map(parse_link_degrade_monitor),
+        bypass_queuing_chip: has_leaf(line, "bypass-queuing-chip"),
+        cascade_port: has_leaf(line, "cascade-port"),
+        no_per_unit_scheduler: has_leaf(line, "no-per-unit-scheduler"),
+        no_keepalives: has_leaf(line, "no-keepalives"),
+        stacked_vlan_tagging: has_leaf(line, "stacked-vlan-tagging"),
+        oam_on_svlan: has_leaf(line, "oam-on-svlan"),
+        promiscuous_mode: has_leaf(line, "promiscuous-mode"),
+        no_native_vlan_insert: has_leaf(line, "no-native-vlan-insert"),
+        shared_scheduler: has_leaf(line, "shared-scheduler"),
+        unidirectional: has_leaf(line, "unidirectional"),
+        gratuitous_arp_reply: toggle(line, "gratuitous-arp-reply"),
+        traps: toggle(line, "traps"),
+        input_native_vlan_push: arg_of(line, "input-native-vlan-push").map(|v| v == "enable"),
+        number_of_sub_ports: arg_of(line, "number-of-sub-ports").map(str::to_string),
+        accounting_profile: arg_of(line, "accounting-profile").map(str::to_string),
+        keepalives: parse_keepalives(line),
+        hierarchical_scheduler: parse_hierarchical_scheduler(line),
+        layer2_policer: child_block(line, "layer2-policer").map(parse_layer2_policer),
+        redundant_ether_options: child_block(line, "redundant-ether-options").map(parse_redundant_ether_options),
+        es_options: child_block(line, "es-options").map(parse_es_options),
+        multi_chassis_protection: parse_multi_chassis_protection(line),
         esi: parse_esi(line),
         units: named_children(line, "unit")
             .map(|(number, unit)| parse_unit(number, unit))
@@ -261,6 +338,125 @@ interfaces {
         assert!(xe0.no_gratuitous_arp_request);
 
         assert_eq!(ifaces[1].mtu, None);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn extracts_more_interface_level_statements() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    xe-0/0/1 {
+        accounting-profile ap1;
+        bypass-queuing-chip;
+        cascade-port;
+        no-per-unit-scheduler;
+        no-keepalives;
+        stacked-vlan-tagging;
+        oam-on-svlan;
+        promiscuous-mode;
+        no-native-vlan-insert;
+        shared-scheduler;
+        unidirectional;
+        gratuitous-arp-reply;
+        no-traps;
+        input-native-vlan-push disable;
+        number-of-sub-ports 4;
+        keepalives interval 10 down-count 5 up-count 2;
+        hierarchical-scheduler {
+            implicit-hierarchy;
+            maximum-hierarchy-levels 3;
+        }
+        layer2-policer {
+            input-policer p-in;
+            input-three-color p3-in;
+            output-policer p-out;
+            output-three-color p3-out;
+            input-hierarchical-policer hp;
+        }
+        es-options {
+            backup-interface ge-0/0/9;
+        }
+        multi-chassis-protection 10.1.1.1 {
+            interface ae0;
+        }
+    }
+    reth0 {
+        keepalives;
+        input-native-vlan-push enable;
+        multi-chassis-protection {
+            peer 10.2.2.2 {
+                interface ae1;
+            }
+        }
+        redundant-ether-options {
+            flow-control;
+            lacp {
+                active;
+                periodic fast;
+            }
+            link-speed 10g;
+            no-loopback;
+            minimum-links 1;
+            redundancy-group 1;
+            source-address-filter 00:11:22:33:44:55;
+            no-source-filtering;
+        }
+    }
+}
+"#,
+        ));
+        let xe = &ifaces[0];
+        assert_eq!(xe.accounting_profile.as_deref(), Some("ap1"));
+        assert!(xe.bypass_queuing_chip && xe.cascade_port && xe.no_per_unit_scheduler && xe.no_keepalives);
+        assert!(xe.stacked_vlan_tagging && xe.oam_on_svlan && xe.promiscuous_mode && xe.no_native_vlan_insert);
+        assert!(xe.shared_scheduler && xe.unidirectional);
+        assert_eq!(xe.gratuitous_arp_reply, Some(true));
+        assert_eq!(xe.traps, Some(false));
+        assert_eq!(xe.input_native_vlan_push, Some(false));
+        assert_eq!(xe.number_of_sub_ports.as_deref(), Some("4"));
+        let keepalives = xe.keepalives.as_ref().unwrap();
+        assert_eq!(keepalives.interval.as_deref(), Some("10"));
+        assert_eq!(keepalives.down_count.as_deref(), Some("5"));
+        assert_eq!(keepalives.up_count.as_deref(), Some("2"));
+        let scheduler = xe.hierarchical_scheduler.as_ref().unwrap();
+        assert!(scheduler.implicit_hierarchy);
+        assert_eq!(scheduler.maximum_hierarchy_levels.as_deref(), Some("3"));
+        let policer = xe.layer2_policer.as_ref().unwrap();
+        assert_eq!(policer.input_policer.as_deref(), Some("p-in"));
+        assert_eq!(policer.input_three_color.as_deref(), Some("p3-in"));
+        assert_eq!(policer.output_policer.as_deref(), Some("p-out"));
+        assert_eq!(policer.output_three_color.as_deref(), Some("p3-out"));
+        assert_eq!(policer.input_hierarchical_policer.as_deref(), Some("hp"));
+        assert_eq!(
+            xe.es_options.as_ref().unwrap().backup_interface.as_deref(),
+            Some("ge-0/0/9")
+        );
+        let protection = xe.multi_chassis_protection.as_ref().unwrap();
+        assert_eq!(protection.peer, "10.1.1.1");
+        assert_eq!(protection.interface.as_deref(), Some("ae0"));
+
+        let reth = &ifaces[1];
+        let bare = reth.keepalives.as_ref().unwrap();
+        assert!(bare.interval.is_none() && bare.down_count.is_none() && bare.up_count.is_none());
+        assert_eq!(reth.input_native_vlan_push, Some(true));
+        let protection = reth.multi_chassis_protection.as_ref().unwrap();
+        assert_eq!(protection.peer, "10.2.2.2");
+        assert_eq!(protection.interface.as_deref(), Some("ae1"));
+        let options = reth.redundant_ether_options.as_ref().unwrap();
+        assert_eq!(options.flow_control, Some(true));
+        assert_eq!(options.lacp.as_ref().unwrap().mode.as_deref(), Some("active"));
+        assert_eq!(options.lacp.as_ref().unwrap().periodic.as_deref(), Some("fast"));
+        assert_eq!(options.link_speed.as_deref(), Some("10g"));
+        assert_eq!(options.loopback, Some(false));
+        assert_eq!(options.minimum_links.as_deref(), Some("1"));
+        assert_eq!(options.redundancy_group.as_deref(), Some("1"));
+        assert_eq!(options.source_address_filter, ["00:11:22:33:44:55"]);
+        assert_eq!(options.source_filtering, Some(false));
+
+        assert!(!reth.bypass_queuing_chip && reth.gratuitous_arp_reply.is_none() && reth.traps.is_none());
+        assert!(reth.hierarchical_scheduler.is_none() && reth.layer2_policer.is_none() && reth.es_options.is_none());
+        assert!(xe.redundant_ether_options.is_none());
     }
 
     #[test]
