@@ -21,6 +21,7 @@
 //! - [multipoint](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/multipoint-edit-interfaces.html)
 //! - [demux-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-options-edit-interfaces.html)
 //! - [demux (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-edit-interfaces.html)
+//! - [rpm (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rpm-edit-interfaces.html)
 //! - [advisory-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/advisory-options-edit-interfaces-unit.html)
 //! - [targeted-distribution (aggregated Ethernet)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/targeted-distribution-ae-interfaces.html)
 //! - [targeted-distribution](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/targeted-distribution-edit-interfaces.html)
@@ -35,6 +36,7 @@ mod demux_options;
 mod family;
 mod pppoe_options;
 mod pppoe_underlying_options;
+mod rpm;
 mod tunnel;
 mod vlan_map;
 mod vlan_tags;
@@ -52,6 +54,7 @@ pub use family::{
 };
 pub use pppoe_options::PppoeOptions;
 pub use pppoe_underlying_options::{DuplicateProtection, PppoeUnderlyingOptions, ShortCycleProtection};
+pub use rpm::UnitRpm;
 pub use tunnel::UnitTunnel;
 pub use vlan_map::VlanMap;
 pub use vlan_tags::VlanTags;
@@ -66,6 +69,7 @@ use demux_options::{parse_advisory_options, parse_demux_options};
 use family::parse_family;
 use pppoe_options::parse_pppoe_options;
 use pppoe_underlying_options::parse_pppoe_underlying_options;
+use rpm::parse_rpm;
 use tunnel::parse_tunnel;
 use vlan_map::parse_vlan_map;
 use vlan_tags::parse_vlan_tags;
@@ -96,6 +100,7 @@ pub struct InterfaceUnit {
     /// The families of each `demux-destination`.
     pub demux_destination: Vec<String>,
     pub advisory_options: Option<AdvisoryOptions>,
+    pub rpm: Option<UnitRpm>,
     /// `replicate` or `scale`.
     pub targeted_distribution: Option<String>,
     /// From `targeted-distribution { primary-list }`.
@@ -197,6 +202,7 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
             .map(str::to_string)
             .collect(),
         advisory_options: child_block(unit, "advisory-options").map(parse_advisory_options),
+        rpm: parse_rpm(unit),
         targeted_distribution: arg_of(unit, "targeted-distribution").map(str::to_string),
         targeted_distribution_primary_list: child_block(unit, "targeted-distribution")
             .and_then(|block| arg_of(block, "primary-list"))
