@@ -6,8 +6,10 @@
 //! - [`[edit system]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-system.html)
 
 mod dhcp_local_server;
+mod dhcp_server;
 mod dns;
 mod dynamic_dns;
+mod extensible_subscriber_services;
 mod extension_service;
 mod flow_tap_dtcp;
 mod ftp;
@@ -20,6 +22,7 @@ mod local_policy_decision_function;
 mod netconf;
 mod outbound_https;
 mod outbound_ssh;
+mod remote_device_management;
 mod resource_monitor;
 mod rest;
 mod reverse;
@@ -27,6 +30,7 @@ mod service_deployment;
 mod ssh;
 mod static_subscribers;
 mod subscriber_management;
+mod tcp_forwarding;
 mod telnet;
 mod web_management;
 mod webapi;
@@ -40,8 +44,10 @@ pub use dhcp_local_server::{
     DhcpInterfaceTag, DhcpLeaseTimeValidation, DhcpLivenessDetection, DhcpLocalServer, DhcpLocalServerGroup, DhcpMatch,
     DhcpOptions, DhcpOverrides, DhcpReconfigure, DhcpShortCycleProtection, DhcpUsernameInclude,
 };
+pub use dhcp_server::{DhcpPool, DhcpServer, DhcpServerSettings, DhcpStaticBinding};
 pub use dns::{Dns, DnsCacheEntry, DnsDomain, DnsProxy, DnsView, Dnssec};
 pub use dynamic_dns::DynamicDnsClient;
+pub use extensible_subscriber_services::ExtensibleSubscriberServices;
 pub use extension_service::{ExtensionService, GrpcService, GrpcSsl, JetNotification};
 pub use flow_tap_dtcp::{FlowTapDtcp, FlowTapDtcpSsh};
 pub use ftp::FtpService;
@@ -57,25 +63,34 @@ pub use netconf::{
 };
 pub use outbound_https::{OutboundHttpsAddress, OutboundHttpsClient};
 pub use outbound_ssh::{OutboundSshClient, OutboundSshServer};
+pub use remote_device_management::{RemoteDeviceNetconf, ServiceDevice};
 pub use resource_monitor::{FpcLimit, JtreeResourceType, PicLimit, PortLimit, ResourceMonitor, SubscriberLimit};
 pub use rest::{Rest, RestHttp, RestHttps};
 pub use reverse::Reverse;
 pub use service_deployment::{ServiceDeployment, ServiceDeploymentServer};
 pub use ssh::{SshModuli, SshService};
-pub use static_subscribers::{StaticSubscriberGroup, StaticSubscriberProfile, StaticSubscribers};
-pub use subscriber_management::{RedundancyInterface, SubscriberManagement, SubscriberRedundancy};
+pub use static_subscribers::{
+    StaticSubscriberGroup, StaticSubscriberProfile, StaticSubscriberUsername, StaticSubscribers,
+};
+pub use subscriber_management::{
+    ExternalManagement, InlineNaptPool, OverrideFamily, RedundancyInterface, Shmlog, SubscriberManagement,
+    SubscriberOverrides, SubscriberRedundancy,
+};
+pub use tcp_forwarding::TcpForwardingEntry;
 pub use telnet::TelnetService;
 pub use web_management::{WebManagement, WebManagementHttp, WebManagementHttps, WebManagementVirtualDomain};
 pub use webapi::{Webapi, WebapiHttps, WebapiUser};
 pub use xnm_clear_text::XnmClearText;
 pub use xnm_ssl::XnmSsl;
 
-use crate::child_block;
 use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
+use crate::{arg_of, child_block, has_leaf};
 use asterust::config::ConfigLine;
 use dhcp_local_server::parse_dhcp_local_server;
+use dhcp_server::parse_dhcp_server;
 use dns::parse_dns;
 use dynamic_dns::parse_dynamic_dns;
+use extensible_subscriber_services::parse_extensible_subscriber_services;
 use extension_service::parse_extension_service;
 use flow_tap_dtcp::parse_flow_tap_dtcp;
 use ftp::parse_ftp;
@@ -88,6 +103,7 @@ use local_policy_decision_function::parse_local_policy_decision_function;
 use netconf::parse_netconf;
 use outbound_https::parse_outbound_https;
 use outbound_ssh::parse_outbound_ssh;
+use remote_device_management::parse_remote_device_management;
 use resource_monitor::parse_resource_monitor;
 use rest::parse_rest;
 use reverse::parse_reverse;
@@ -95,6 +111,7 @@ use service_deployment::parse_service_deployment;
 use ssh::parse_ssh;
 use static_subscribers::parse_static_subscribers;
 use subscriber_management::parse_subscriber_management;
+use tcp_forwarding::parse_tcp_forwarding;
 use telnet::parse_telnet;
 use web_management::parse_web_management;
 use webapi::parse_webapi;
@@ -146,6 +163,17 @@ pub struct Services {
     pub dynamic_dns: Vec<DynamicDnsClient>,
     pub grpc_tunnel: Option<GrpcTunnel>,
     pub webapi: Option<Webapi>,
+    /// The EX Series DHCP server.
+    pub dhcp: Option<DhcpServer>,
+    pub extensible_subscriber_services: Option<ExtensibleSubscriberServices>,
+    pub remote_device_management: Vec<ServiceDevice>,
+    pub tcp_forwarding: Vec<TcpForwardingEntry>,
+    /// `dtcp-only`: prevent RADIUS-initiated mirroring while allowing DTCP-initiated mirroring.
+    pub dtcp_only: bool,
+    /// Minutes, from `packet-triggered-subscribers { subscriber-packet-idle-timeout }`.
+    pub packet_triggered_subscriber_idle_timeout: Option<String>,
+    /// The `traceoptions` of `database-replication`.
+    pub database_replication_traceoptions: Option<Traceoptions>,
 }
 
 pub(super) fn parse_services(services: &ConfigLine) -> Services {
@@ -195,6 +223,20 @@ pub(super) fn parse_services(services: &ConfigLine) -> Services {
             .unwrap_or_default(),
         grpc_tunnel: child_block(services, "grpc-tunnel").map(parse_grpc_tunnel),
         webapi: child_block(services, "webapi").map(parse_webapi),
+        dhcp: child_block(services, "dhcp").map(parse_dhcp_server),
+        extensible_subscriber_services: child_block(services, "extensible-subscriber-services")
+            .map(parse_extensible_subscriber_services),
+        remote_device_management: child_block(services, "remote-device-management")
+            .map(parse_remote_device_management)
+            .unwrap_or_default(),
+        tcp_forwarding: child_block(services, "tcp-forwarding")
+            .map(parse_tcp_forwarding)
+            .unwrap_or_default(),
+        dtcp_only: has_leaf(services, "dtcp-only"),
+        packet_triggered_subscriber_idle_timeout: child_block(services, "packet-triggered-subscribers")
+            .and_then(|triggered| arg_of(triggered, "subscriber-packet-idle-timeout"))
+            .map(str::to_string),
+        database_replication_traceoptions: child_block(services, "database-replication").and_then(parse_traceoptions),
     }
 }
 
@@ -228,6 +270,23 @@ system {
     }
 }
 "#;
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn extracts_dtcp_only_packet_triggered_subscribers_and_database_replication() {
+        let services = system(&juniper::parse_braces(
+            "system {\n    services {\n        dtcp-only;\n        packet-triggered-subscribers {\n            subscriber-packet-idle-timeout 30;\n        }\n        database-replication {\n            traceoptions {\n                file dbrepl.log;\n                flag all;\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .services
+        .unwrap();
+        assert!(services.dtcp_only);
+        assert_eq!(services.packet_triggered_subscriber_idle_timeout.as_deref(), Some("30"));
+        assert_eq!(
+            services.database_replication_traceoptions.unwrap().file.as_deref(),
+            Some("dbrepl.log")
+        );
+    }
 
     #[test]
     fn extracts_ssh_service_settings() {
