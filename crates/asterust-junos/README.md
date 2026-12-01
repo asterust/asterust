@@ -12,6 +12,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `protocols::evpn` | `protocols evpn` |
 | `protocols::igmp` and `protocols::mld` | `protocols igmp` and `protocols mld` |
 | `protocols::connections` | `protocols connections` |
+| `protocols::dcbx` | `protocols dcbx` |
 | `protocols::isis` | `protocols isis` |
 | `protocols::l2vpn` | `routing-instances <name> protocols l2vpn` |
 | `protocols::ldp` | `protocols ldp` |
@@ -29,6 +30,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `class_of_service` | `class-of-service` |
 | `firewall` | `firewall` |
 | `forwarding_options` | `forwarding-options` |
+| `applications` | `applications` |
 | `services::rpm::twamp` | `services rpm twamp` |
 | `services::monitoring::twamp` | `services monitoring twamp` (Junos OS Evolved) |
 | `system` | `system` |
