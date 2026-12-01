@@ -27,9 +27,8 @@ pub use mc_ae::{McAe, McAeEvents};
 use super::ether_options::{parse_ethernet_switch_profile, source_address_filter, EthernetSwitchProfile};
 use crate::{arg_of, child_block, has_leaf, toggle, value_after};
 use asterust::config::ConfigLine;
-use balancing::{
-    parse_dlb, parse_link_protection, parse_link_protection_sub_groups, parse_load_balance, parse_rebalance_periodic,
-};
+use balancing::{parse_dlb, parse_link_protection_sub_groups, parse_rebalance_periodic};
+pub(in crate::interfaces) use balancing::{parse_link_protection, parse_load_balance};
 use bfd_liveness_detection::parse_bfd_liveness_detection;
 pub(in crate::interfaces) use lacp::parse_lacp;
 use mc_ae::parse_mc_ae;
