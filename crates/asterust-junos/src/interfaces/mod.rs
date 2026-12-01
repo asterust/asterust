@@ -90,8 +90,9 @@ pub use targeted_options::TargetedOptions;
 pub use tca::Tca;
 pub use unit::{
     AddressArp, AdvisoryOptions, BandwidthThreshold, Demux, DemuxAddressRanges, DemuxDynamicProfile, DemuxFamily,
-    DemuxNetwork, DemuxOptions, DemuxRange, DemuxUsernameInclude, DuplicateProtection, EthernetSwitching, FamilyFilter,
-    FamilyPolicer, FamilySampling, InterfaceUnit, PppoeOptions, PppoeUnderlyingOptions, RpfCheck, ShortCycleProtection,
+    DemuxNetwork, DemuxOptions, DemuxRange, DemuxUsernameInclude, DhcpClient, DhcpClientIdentifier, Dhcpv6Client,
+    DuplicateProtection, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit, PppoeOptions,
+    PppoeUnderlyingOptions, PrefixDelegating, RouterAdvertisementInterface, RpfCheck, ShortCycleProtection,
     TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VirtualGatewayEsi, VlanMap, VlanTags,
     VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
