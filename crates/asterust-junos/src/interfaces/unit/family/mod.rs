@@ -24,6 +24,7 @@ pub use policer::FamilyPolicer;
 pub use rpf_check::RpfCheck;
 pub use sampling::FamilySampling;
 
+use super::pppoe_underlying_options::{parse_pppoe_underlying_options, PppoeUnderlyingOptions};
 use crate::{arg_of, args_of, list_values};
 use address::parse_addresses;
 use asterust::config::ConfigLine;
@@ -59,6 +60,8 @@ pub struct UnitFamily {
     pub nd6_stale_time: Option<String>,
     /// The `nd6-new-hold-limit` of `family inet6`.
     pub nd6_new_hold_limit: Option<String>,
+    /// The settings of `family pppoe`, which are those of `pppoe-underlying-options`.
+    pub pppoe: Option<PppoeUnderlyingOptions>,
 }
 
 pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
@@ -80,6 +83,7 @@ pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
         nd6_max_cache: arg_of(family, "nd6-max-cache").map(str::to_string),
         nd6_stale_time: arg_of(family, "nd6-stale-time").map(str::to_string),
         nd6_new_hold_limit: arg_of(family, "nd6-new-hold-limit").map(str::to_string),
+        pppoe: (name == "pppoe").then(|| parse_pppoe_underlying_options(family)),
     }
 }
 

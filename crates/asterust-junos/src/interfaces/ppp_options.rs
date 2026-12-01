@@ -1,9 +1,12 @@
 //! `ppp-options`
-//! `interfaces { <name> { ppp-options { ... } } }`.
+//! `interfaces { <name> { ppp-options { ... } } }` and `interfaces { <name> { unit <n> { ppp-options { ... } } } }`.
 //!
 //! # See also
 //!
 //! - [ppp-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ppp-options-edit-interfaces.html)
+//! - [peer-ip-address-optional](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/peer-ip-address-optional-edit-dynamic-profiles.html)
+//! - [initiate-ncp](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/initiate-ncp-edit-ppp-options.html)
+//! - [on-demand-ip-address](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/on-demand-ip-address-edit-dynamic-profiles.html)
 //! - [chap](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/chap-edit-interfaces.html)
 //! - [pap](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pap-edit-interfaces.html)
 //! - [compression (PPP Properties)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/compression-edit-interfaces-ppp-options.html)
@@ -79,6 +82,7 @@ pub struct PppOptions {
     /// Milliseconds.
     pub ncp_restart_timer: Option<String>,
     pub on_demand_ip_address: bool,
+    pub peer_ip_address_optional: bool,
     pub no_termination_request: bool,
 }
 
@@ -107,7 +111,7 @@ fn parse_pap(pap: &ConfigLine) -> PppPap {
     }
 }
 
-pub(super) fn parse_ppp_options(options: &ConfigLine) -> PppOptions {
+pub(in crate::interfaces) fn parse_ppp_options(options: &ConfigLine) -> PppOptions {
     let value = |keyword| arg_of(options, keyword).map(str::to_string);
     let initiate = statement_words(options, "initiate-ncp");
     PppOptions {
@@ -131,6 +135,7 @@ pub(super) fn parse_ppp_options(options: &ConfigLine) -> PppOptions {
         ncp_max_conf_req: value("ncp-max-conf-req"),
         ncp_restart_timer: value("ncp-restart-timer"),
         on_demand_ip_address: has_leaf(options, "on-demand-ip-address"),
+        peer_ip_address_optional: has_leaf(options, "peer-ip-address-optional"),
         no_termination_request: has_leaf(options, "no-termination-request"),
     }
 }
