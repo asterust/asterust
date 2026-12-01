@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.15](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.14...asterust-junos-v0.5.15) - 2026-12-01
+
+### Added
+
+- *(junos)* read services rpm rfc2544-benchmarking
+- *(junos)* read services rpm bgp, probe-server, probe-limit and traceoptions
+- *(junos)* read services rpm probe
+- *(junos)* read the rpm statement of interface units
+- *(junos)* read protocols pim of routing instances with mdt and mvpn
+- *(junos)* read protocols pim rpf-selection
+- *(junos)* read the per-family limits of pim sglimit and register-limit and rp group-rp-mapping
+- *(junos)* read protocols dcbx and the DCBX application statements
+- *(junos)* read forwarding-options hash-key and non-labelled-next-hop
+- *(junos)* read the CCC, TCC and pseudowire headend interface statements
+- *(junos)* read protocols connections
+
+### Other
+
+- *(junos)* add the missing Fixtures column to three sources rows
+- Merge pull request #253 from asterust/feat/junos-interfaces-pwht-tcc
+- Merge pull request #252 from asterust/feat/junos-connections
+
 ## [0.5.14](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.13...asterust-junos-v0.5.14) - 2026-12-01
 
 ### Added
