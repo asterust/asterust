@@ -18,6 +18,8 @@
 //! - [dad-proxy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-unit-family-inet6-dad-proxy.html)
 //! - [ndp-proxy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-unit-family-inet6-ndp-proxy.html)
 //! - [proxy (interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/proxy-edit-interfaces.html)
+//! - [remote (TCC)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/remote-edit-interfaces-vp.html)
+//! - [keep-address-and-control](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/keep-address-and-control-edit-interfaces.html)
 //! - [mtu (interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mtu-edit-interfaces-ni.html)
 //! - [vlan-id (Logical Port in Bridge Domain)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-edit-interfaces-family-bridge.html)
 //! - [vlan-id-list (Interface in Bridge Domain)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-list-edit-interfaces.html)
@@ -117,6 +119,11 @@ pub struct UnitFamily {
     pub targeted_broadcast: Option<TargetedBroadcast>,
     pub vlan_rewrite: Vec<VlanTranslation>,
     pub next_hop_tunnel: Vec<NextHopTunnel>,
+    /// The `inet-address` of `remote` in `family tcc`.
+    pub remote_inet_address: Option<String>,
+    /// The `mac-address` of `remote` in `family tcc`.
+    pub remote_mac_address: Option<String>,
+    pub keep_address_and_control: bool,
 }
 
 /// The mode of `dad-proxy` or `ndp-proxy`, written inside a block or after the keyword.
@@ -125,6 +132,7 @@ fn proxy_mode(family: &ConfigLine, keyword: &str) -> Option<String> {
 }
 
 pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
+    let remote = statement_words(family, "remote");
     UnitFamily {
         name: name.to_string(),
         mtu: arg_of(family, "mtu").map(str::to_string),
@@ -168,6 +176,9 @@ pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
         targeted_broadcast: child_block(family, "targeted-broadcast").map(parse_targeted_broadcast),
         vlan_rewrite: parse_vlan_rewrite(family),
         next_hop_tunnel: parse_next_hop_tunnels(family),
+        remote_inet_address: remote.as_ref().and_then(|words| value_after(words, "inet-address")),
+        remote_mac_address: remote.as_ref().and_then(|words| value_after(words, "mac-address")),
+        keep_address_and_control: has_leaf(family, "keep-address-and-control"),
     }
 }
 

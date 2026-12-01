@@ -24,6 +24,9 @@
 //! - [input-native-vlan-push](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/input-native-vlan-push-edit-interfaces.html)
 //! - [number-of-sub-ports](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/number-of-subports.html)
 //! - [accounting-profile](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/accounting-profile-edit-interfaces.html)
+//! - [anchor-point (Pseudowire Subscriber Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/anchor-point-edit-interfaces-ps0.html)
+//! - [untagged (ps0)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/untagged-edit-interfaces-ps0.html)
+//! - [ps0 (Pseudowire Subscriber Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ps0-edit-interfaces.html)
 //! - [per-unit-scheduler](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/per-unit-scheduler-edit-interfaces.html)
 //! - [no-gratuitous-arp-request](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-gratuitous-arp-request-edit-interfaces-port-security.html)
 
@@ -49,6 +52,7 @@ mod optics_options;
 mod otn_options;
 mod ppp_options;
 mod radius_options;
+mod redundancy_group;
 mod redundancy_options;
 mod redundant_ether_options;
 mod services_options;
@@ -83,6 +87,7 @@ pub use optics_options::{OpticsApplication, OpticsLowLight, OpticsOptions};
 pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, PreemptiveFastReroute, SignalDegrade};
 pub use ppp_options::{PppChap, PppCompression, PppOptions, PppPap};
 pub use radius_options::{NasPortExtendedFormat, NasPortOptions, RadiusOptions};
+pub use redundancy_group::{RedundancyGroup, RedundancyGroupMember};
 pub use redundancy_options::RedundancyOptions;
 pub use redundant_ether_options::RedundantEtherOptions;
 pub use services_options::{ServicesOptions, ServicesSyslog, ServicesSyslogHost, SessionLimit};
@@ -98,7 +103,7 @@ pub use unit::{
     VlanTags, VlanTranslation, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 
-use crate::{active_children, arg_of, child_block, has_leaf, named_children, toggle, top_level};
+use crate::{active_children, arg_of, child_block, has_leaf, named_children, statement_words, toggle, top_level};
 use aggregated_ether_options::parse_aggregated_ether_options;
 use aggregated_inline_services_options::parse_aggregated_inline_services_options;
 use asterust::config::{Config, ConfigLine};
@@ -119,6 +124,7 @@ use optics_options::parse_optics_options;
 use otn_options::parse_otn_options;
 use ppp_options::parse_ppp_options;
 use radius_options::parse_radius_options;
+use redundancy_group::parse_redundancy_group;
 use redundancy_options::parse_redundancy_options;
 use redundant_ether_options::parse_redundant_ether_options;
 use services_options::parse_services_options;
@@ -162,6 +168,10 @@ pub struct Interface {
     pub no_native_vlan_insert: bool,
     pub shared_scheduler: bool,
     pub unidirectional: bool,
+    pub untagged: bool,
+    /// The anchor point of a `ps` interface: an `lt` device or an `ae` interface.
+    pub anchor_point: Option<String>,
+    pub redundancy_group: Option<RedundancyGroup>,
     /// `Some(true)` for `gratuitous-arp-reply`, `Some(false)` for `no-gratuitous-arp-reply`.
     pub gratuitous_arp_reply: Option<bool>,
     /// `Some(true)` for `traps`, `Some(false)` for `no-traps`.
@@ -247,6 +257,9 @@ fn parse_interface(line: &ConfigLine) -> Interface {
         no_native_vlan_insert: has_leaf(line, "no-native-vlan-insert"),
         shared_scheduler: has_leaf(line, "shared-scheduler"),
         unidirectional: has_leaf(line, "unidirectional"),
+        untagged: has_leaf(line, "untagged"),
+        anchor_point: statement_words(line, "anchor-point").and_then(|words| words.first().map(|w| w.to_string())),
+        redundancy_group: child_block(line, "redundancy-group").map(parse_redundancy_group),
         gratuitous_arp_reply: toggle(line, "gratuitous-arp-reply"),
         traps: toggle(line, "traps"),
         input_native_vlan_push: arg_of(line, "input-native-vlan-push").map(|v| v == "enable"),
@@ -550,6 +563,112 @@ interfaces {
             "interfaces {\n    ge-0/0/0 {\n        disable;\n    }\n}\n"
         ))
         .is_none());
+    }
+
+    // Adapted from the MPLS Applications User Guide, CCC, TCC, and Ethernet Over MPLS Configuration: the `ps0` access
+    // node example (its `VLAN ID` lines are written as `vlan-id`) and the `family tcc` statements; see the README
+    // "Sources".
+    #[test]
+    fn reads_the_guide_pseudowire_and_tcc_statements() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    ps0 {
+        anchor-point lt-3;
+        unit 0 {
+            encapsulation vlan-ccc;
+            vlan-id 100;
+        }
+        unit 1 {
+            vlan-id 100;
+            family inet;
+        }
+    }
+    ge-0/0/1 {
+        encapsulation ethernet-tcc;
+        unit 0 {
+            family tcc {
+                proxy {
+                    inet-address 10.1.1.2;
+                }
+                remote {
+                    inet-address 10.1.1.3;
+                    mac-address 00:11:22:33:44:55;
+                }
+            }
+        }
+    }
+}
+"#,
+        ));
+        let ps0 = &ifaces[0];
+        assert_eq!(ps0.anchor_point.as_deref(), Some("lt-3"));
+        assert_eq!(ps0.units[0].encapsulation.as_deref(), Some("vlan-ccc"));
+        assert!(!ps0.untagged && ps0.redundancy_group.is_none());
+        let tcc = &ifaces[1].units[0].family_settings[0];
+        assert_eq!(tcc.proxy_inet_address.as_deref(), Some("10.1.1.2"));
+        assert_eq!(tcc.remote_inet_address.as_deref(), Some("10.1.1.3"));
+        assert_eq!(tcc.remote_mac_address.as_deref(), Some("00:11:22:33:44:55"));
+        assert!(!tcc.keep_address_and_control);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn extracts_pseudowire_headend_statements() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    ps1 {
+        untagged;
+        anchor-point {
+            ae0;
+        }
+    }
+    rlt0 {
+        redundancy-group {
+            member-interface lt-0/0/0 {
+                active;
+                minimum-links 1;
+            }
+            member-interface lt-1/0/0 {
+                backup;
+            }
+        }
+    }
+    ae2 {
+        unit 5 {
+            targeted-distribution {
+                primary-list 1-3;
+                backup-list 4-6;
+            }
+        }
+        unit 6 {
+            targeted-distribution scale;
+            family ccc {
+                keep-address-and-control;
+            }
+        }
+    }
+}
+"#,
+        ));
+        assert!(ifaces[0].untagged);
+        assert_eq!(ifaces[0].anchor_point.as_deref(), Some("ae0"));
+        let group = ifaces[1].redundancy_group.as_ref().unwrap();
+        assert_eq!(group.member_interfaces.len(), 2);
+        assert_eq!(group.member_interfaces[0].name, "lt-0/0/0");
+        assert_eq!(group.member_interfaces[0].role.as_deref(), Some("active"));
+        assert_eq!(group.member_interfaces[0].minimum_links.as_deref(), Some("1"));
+        assert_eq!(group.member_interfaces[1].role.as_deref(), Some("backup"));
+        assert!(group.member_interfaces[1].minimum_links.is_none());
+        let ae = &ifaces[2].units;
+        assert_eq!(ae[0].targeted_distribution_primary_list.as_deref(), Some("1-3"));
+        assert_eq!(ae[0].targeted_distribution_backup_list.as_deref(), Some("4-6"));
+        assert!(ae[0].targeted_distribution.is_none());
+        assert_eq!(ae[1].targeted_distribution.as_deref(), Some("scale"));
+        assert!(ae[1].targeted_distribution_primary_list.is_none());
+        assert!(ae[1].family_settings[0].keep_address_and_control);
+        assert!(ifaces[1].anchor_point.is_none() && !ifaces[1].untagged);
     }
 
     #[test]
