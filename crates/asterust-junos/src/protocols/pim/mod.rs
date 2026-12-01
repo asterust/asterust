@@ -32,7 +32,7 @@ mod limits;
 mod rp;
 
 pub use interface::{PimBfd, PimDfElection, PimFamily, PimInterface, PimMultipleTriggeredJoins};
-pub use limits::PimLimits;
+pub use limits::{PimLimits, PimLimitsFamily};
 pub use rp::{
     PimAnycast, PimAnycastRp, PimAutoRp, PimBidirectionalRp, PimBootstrapFamily, PimEmbeddedRp, PimLocalRp,
     PimLocalRpFamily, PimLocalRpOptions, PimRp, PimStaticRp,
@@ -694,6 +694,66 @@ protocols {
         let bidirectional = &rp.bidirectional[0];
         assert_eq!(bidirectional.hold_time.as_deref(), Some("150"));
         assert_eq!(bidirectional.priority.as_deref(), Some("100"));
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_limits_of_each_family() {
+        let pim = pim(&juniper::parse_braces(
+            r#"
+protocols {
+    pim {
+        sglimit {
+            maximum 1000;
+            family inet {
+                maximum 500;
+                threshold 80;
+                log-interval 60;
+            }
+            family inet6 {
+                maximum 200;
+            }
+        }
+        rp {
+            register-limit {
+                family inet {
+                    maximum 100;
+                }
+            }
+            group-rp-mapping {
+                threshold 90;
+                family inet6 {
+                    maximum 50;
+                    threshold 70;
+                    log-interval 30;
+                }
+            }
+        }
+    }
+}
+"#,
+        ))
+        .unwrap();
+        let sglimit = pim.sglimit.unwrap();
+        assert_eq!(sglimit.maximum.as_deref(), Some("1000"));
+        assert_eq!(sglimit.families.len(), 2);
+        assert_eq!(sglimit.families[0].family, "inet");
+        assert_eq!(sglimit.families[0].maximum.as_deref(), Some("500"));
+        assert_eq!(sglimit.families[0].threshold.as_deref(), Some("80"));
+        assert_eq!(sglimit.families[0].log_interval.as_deref(), Some("60"));
+        assert_eq!(sglimit.families[1].family, "inet6");
+        assert_eq!(sglimit.families[1].maximum.as_deref(), Some("200"));
+        assert_eq!(sglimit.families[1].threshold, None);
+        let rp = pim.rp.unwrap();
+        let register = rp.register_limit.unwrap();
+        assert_eq!(register.maximum, None);
+        assert_eq!(register.families[0].maximum.as_deref(), Some("100"));
+        let mapping = rp.group_rp_mapping.unwrap();
+        assert_eq!(mapping.threshold.as_deref(), Some("90"));
+        assert_eq!(mapping.families[0].family, "inet6");
+        assert_eq!(mapping.families[0].maximum.as_deref(), Some("50"));
+        assert_eq!(mapping.families[0].threshold.as_deref(), Some("70"));
+        assert_eq!(mapping.families[0].log_interval.as_deref(), Some("30"));
     }
 
     #[test]
