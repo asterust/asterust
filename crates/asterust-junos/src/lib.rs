@@ -2,7 +2,7 @@
 //! [`asterust::config::juniper`] (brace-delimited `show configuration` output).
 //!
 //! JunOS nests everything under a few top-level blocks (`interfaces`, `protocols`,
-//! `routing-options`, `routing-instances`, `policy-options`, `firewall`, `services`, `system`), so each module
+//! `routing-options`, `routing-instances`, `policy-options`, `firewall`, `forwarding-options`, `services`, `system`), so each module
 //! exposes a free function that reads the relevant block from a [`asterust::config::Config`] rather
 //! than a per-block constructor. [`JunosDevice`] bundles a parsed config with all of them as
 //! fields, so `protocols { bgp { ... } }` is `device.protocols.bgp`.
@@ -37,6 +37,7 @@
 pub mod class_of_service;
 pub mod device;
 pub mod firewall;
+pub mod forwarding_options;
 pub mod interfaces;
 pub mod policy_options;
 pub mod protocols;

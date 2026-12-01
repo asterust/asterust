@@ -20,6 +20,8 @@ pub struct NextHopMapClass {
     pub lsp_next_hops: Vec<String>,
     pub next_hops: Vec<String>,
     pub non_lsp_next_hop: bool,
+    /// Matches all next hops without a label.
+    pub non_labelled_next_hop: bool,
 }
 
 /// A `next-hop-map <name>` of a forwarding policy.
@@ -55,6 +57,7 @@ fn parse_class(forwarding_class: Option<String>, line: &ConfigLine) -> NextHopMa
         lsp_next_hops: names("lsp-next-hop"),
         next_hops: names("next-hop"),
         non_lsp_next_hop: has_leaf(line, "non-lsp-next-hop"),
+        non_labelled_next_hop: has_leaf(line, "non-labelled-next-hop"),
     }
 }
 
@@ -126,6 +129,19 @@ class-of-service {
     }
 }
 "#;
+
+    // Adapted from the MPLS Applications User Guide, Load Balancing MPLS Traffic, Enhancement to Class-of-Service (CoS)
+    // Forwarding-Policy; see the README "Sources".
+    #[test]
+    fn reads_the_guide_non_labelled_next_hop() {
+        let cos = class_of_service(&juniper::parse_braces(
+            "class-of-service {\n    forwarding-policy {\n        next-hop-map abc {\n            forwarding-class best-effort {\n                non-labelled-next-hop;\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap();
+        let class = &cos.forwarding_policy.as_ref().unwrap().next_hop_maps[0].classes[0];
+        assert!(class.non_labelled_next_hop);
+        assert!(!class.non_lsp_next_hop && !class.discard);
+    }
 
     #[test]
     fn reads_the_next_hop_maps() {
