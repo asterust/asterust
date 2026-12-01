@@ -12,6 +12,7 @@ pub mod igmp;
 pub mod isis;
 pub mod l2vpn;
 pub mod ldp;
+pub mod link_management;
 pub mod lldp;
 pub mod lldp_med;
 pub mod mld;
@@ -45,6 +46,10 @@ pub use l2vpn::{L2vpn, L2vpnBfd, L2vpnInterface, L2vpnOam, L2vpnOptions, L2vpnSi
 pub use ldp::{
     Ldp, LdpAutoTargetedSession, LdpDualTransport, LdpGracefulRestart, LdpInterface, LdpLinkProtection,
     LdpMakeBeforeBreak, LdpSession, LdpTargetedHello,
+};
+pub use link_management::{
+    LinkManagement, LinkManagementControlChannel, LinkManagementLmpProtocol, LinkManagementPeer, LinkManagementTeLink,
+    LinkManagementTeLinkInterface,
 };
 pub use lldp::{Lldp, LldpChassisId, LldpInterface};
 pub use lldp_med::{CivicAddressElement, CivicLocation, LldpMed, LldpMedInterface, LldpMedLocation};
@@ -95,6 +100,7 @@ pub struct Protocols {
     pub igmp: Option<Igmp>,
     pub isis: Option<Isis>,
     pub ldp: Option<Ldp>,
+    pub link_management: Option<LinkManagement>,
     pub lldp: Option<Lldp>,
     pub lldp_med: Option<LldpMed>,
     pub mld: Option<Mld>,
@@ -115,6 +121,7 @@ pub fn protocols(config: &Config) -> Protocols {
         igmp: igmp::igmp(config),
         isis: isis::isis(config),
         ldp: ldp::ldp(config),
+        link_management: link_management::link_management(config),
         lldp: lldp::lldp(config),
         lldp_med: lldp_med::lldp_med(config),
         mld: mld::mld(config),
