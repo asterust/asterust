@@ -5,11 +5,17 @@
 //!
 //! - [unit (interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/unit-edit-interfaces.html)
 //! - [encapsulation (Logical Interface)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/encapsulation-edit-interfaces-logical.html)
+//! - [demux-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-options-edit-interfaces.html)
+//! - [demux (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-edit-interfaces.html)
+//! - [advisory-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/advisory-options-edit-interfaces-unit.html)
+//! - [targeted-distribution](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/targeted-distribution-edit-interfaces.html)
 //! - [pppoe-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pppoe-options-edit-interfaces.html)
 //! - [pppoe-underlying-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pppoe-underlying-options-edit-interfaces-pppoe.html)
 //! - [ppp-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ppp-options-edit-interfaces.html)
 //! - [vlan-id (VLAN ID to Be Bound to a Logical Interface)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-edit-interfaces.html)
 
+mod demux;
+mod demux_options;
 mod family;
 mod pppoe_options;
 mod pppoe_underlying_options;
@@ -17,6 +23,10 @@ mod tunnel;
 mod vlan_map;
 mod vlan_tags;
 
+pub use demux::{
+    Demux, DemuxAddressRanges, DemuxDynamicProfile, DemuxFamily, DemuxNetwork, DemuxRange, DemuxUsernameInclude,
+};
+pub use demux_options::{AdvisoryOptions, DemuxOptions};
 pub use family::{
     AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, RpfCheck,
     TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, VrrpGroup, VrrpInheritFrom, VrrpTrack,
@@ -31,6 +41,8 @@ use super::esi::{parse_esi, Esi};
 use super::ppp_options::{parse_ppp_options, PppOptions};
 use crate::{active_children, arg_of, args_of, child_block, has_leaf, named_children};
 use asterust::config::ConfigLine;
+use demux::parse_demux;
+use demux_options::{parse_advisory_options, parse_demux_options};
 use family::parse_family;
 use pppoe_options::parse_pppoe_options;
 use pppoe_underlying_options::parse_pppoe_underlying_options;
@@ -57,6 +69,15 @@ pub struct InterfaceUnit {
     /// The `pppoe-options` of a `pp0` unit.
     pub pppoe_options: Option<PppoeOptions>,
     pub pppoe_underlying_options: Option<PppoeUnderlyingOptions>,
+    pub demux: Option<Demux>,
+    pub demux_options: Option<DemuxOptions>,
+    /// The families of each `demux-source`.
+    pub demux_source: Vec<String>,
+    /// The families of each `demux-destination`.
+    pub demux_destination: Vec<String>,
+    pub advisory_options: Option<AdvisoryOptions>,
+    /// `replicate` or `scale`.
+    pub targeted_distribution: Option<String>,
     /// `proxy-macip-advertisement` on an IRB unit.
     pub proxy_macip_advertisement: bool,
     /// `enhanced-convergence` on an IRB unit.
@@ -126,6 +147,15 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
         ppp_options: child_block(unit, "ppp-options").map(parse_ppp_options),
         pppoe_options: child_block(unit, "pppoe-options").map(parse_pppoe_options),
         pppoe_underlying_options: child_block(unit, "pppoe-underlying-options").map(parse_pppoe_underlying_options),
+        demux: child_block(unit, "demux").map(parse_demux),
+        demux_options: child_block(unit, "demux-options").map(parse_demux_options),
+        demux_source: args_of(unit, "demux-source").into_iter().map(str::to_string).collect(),
+        demux_destination: args_of(unit, "demux-destination")
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
+        advisory_options: child_block(unit, "advisory-options").map(parse_advisory_options),
+        targeted_distribution: arg_of(unit, "targeted-distribution").map(str::to_string),
         proxy_macip_advertisement: has_leaf(unit, "proxy-macip-advertisement"),
         enhanced_convergence: has_leaf(unit, "enhanced-convergence"),
         virtual_gateway_v4_mac: arg_of(unit, "virtual-gateway-v4-mac").map(str::to_string),
