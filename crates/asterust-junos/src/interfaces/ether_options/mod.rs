@@ -22,6 +22,7 @@
 //! - [redundant-parent (Interfaces Fast Ethernet)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-edit-redundant-parent-fast-ethernet.html)
 //! - [mru (Gigabit Ethernet Options)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-gigether-options-mru.html)
 //! - [loopback-remote](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-gigether-options-loopback-remote.html)
+//! - [asynchronous-notification](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/asynchronous-notification-edit-interfaces.html)
 //! - [ignore-l3-incompletes](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ignore-l3-incompletes-edit-interfaces.html)
 //! - [ingress-rate-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ingress-rate-limit-edit-interfaces.html)
 //! - [source-address-filter](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/source-address-filter-edit-interfaces.html)
@@ -73,6 +74,8 @@ pub struct EtherOptions {
     pub mru: Option<String>,
     pub loopback_remote: bool,
     pub ignore_l3_incompletes: bool,
+    /// `Some(true)` for `asynchronous-notification`, `Some(false)` for `no-asynchronous-notification`.
+    pub asynchronous_notification: Option<bool>,
     /// From `fastether-options { ingress-rate-limit }`.
     pub ingress_rate_limit: Option<String>,
     /// The MAC addresses of `source-address-filter`.
@@ -119,6 +122,7 @@ pub(super) fn parse_ether_options(interface: &ConfigLine) -> Option<EtherOptions
         mru: arg_of(options, "mru").map(str::to_string),
         loopback_remote: has_leaf(options, "loopback-remote"),
         ignore_l3_incompletes: has_leaf(options, "ignore-l3-incompletes"),
+        asynchronous_notification: toggle(options, "asynchronous-notification"),
         ingress_rate_limit: arg_of(options, "ingress-rate-limit").map(str::to_string),
         source_address_filter: source_address_filter(options),
     })
@@ -229,6 +233,7 @@ interfaces {
             redundant-parent reth0;
             mru 9216;
             loopback-remote;
+            no-asynchronous-notification;
             ignore-l3-incompletes;
             source-address-filter {
                 00:11:22:33:44:55;
@@ -263,6 +268,7 @@ interfaces {
         assert_eq!(gig.redundant_parent.as_deref(), Some("reth0"));
         assert_eq!(gig.mru.as_deref(), Some("9216"));
         assert!(gig.loopback_remote);
+        assert_eq!(gig.asynchronous_notification, Some(false));
         assert!(gig.ignore_l3_incompletes);
         assert_eq!(gig.source_address_filter, ["00:11:22:33:44:55", "00:11:22:33:44:66"]);
         let fast = ifaces[1].ether_options.as_ref().unwrap();
