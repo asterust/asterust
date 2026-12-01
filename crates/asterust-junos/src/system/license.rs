@@ -4,8 +4,10 @@
 //! # See also
 //!
 //! - [license](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/license-edit-system.html)
+//! - [traceoptions (System License)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-system-license.html)
 
 use super::archival::redact_password;
+use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{active_children, arg_of, child_block, secret_value, statement_words, unquote, value_after, Secret};
 use asterust::config::ConfigLine;
 
@@ -37,6 +39,7 @@ pub struct License {
     pub autoupdate: Option<LicenseAutoupdate>,
     pub key_count: usize,
     pub renew: Option<LicenseRenew>,
+    pub traceoptions: Option<Traceoptions>,
 }
 
 pub(super) fn parse_license(license: &ConfigLine) -> License {
@@ -52,6 +55,7 @@ pub(super) fn parse_license(license: &ConfigLine) -> License {
             before_expiration: arg_of(renew, "before-expiration").map(str::to_string),
             interval: arg_of(renew, "interval").map(str::to_string),
         }),
+        traceoptions: parse_traceoptions(license),
     }
 }
 
@@ -114,6 +118,20 @@ system {
         );
         assert_eq!(license.key_count, 0);
         assert!(license.renew.is_none());
+    }
+
+    #[test]
+    fn extracts_license_traceoptions() {
+        let license = system(&juniper::parse_braces(
+            "system {\n    license {\n        traceoptions {\n            file license.log files 3 size 1m;\n            flag all;\n            no-remote-trace;\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .license
+        .unwrap();
+        let trace = license.traceoptions.unwrap();
+        assert_eq!(trace.file.as_deref(), Some("license.log"));
+        assert_eq!(trace.files.as_deref(), Some("3"));
+        assert!(trace.no_remote_trace);
     }
 
     #[test]

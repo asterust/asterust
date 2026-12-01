@@ -87,7 +87,7 @@ mod tracing;
 pub use access_line::{AccessLine, AccessLineAdjustment};
 pub use accounting::{Accounting, AccountingDestination};
 pub use archival::{Archival, ArchivalConfiguration};
-pub use arp::Arp;
+pub use arp::{Arp, ArpInterface};
 pub use authentication_secret::AuthenticationSecret;
 pub use auto_sw_sync::AutoSwSync;
 pub use autoinstallation::{Autoinstallation, AutoinstallationInterface};
@@ -117,7 +117,7 @@ pub use monitor::{
     SystemMemoryMonitor,
 };
 pub use name_server::NameServer;
-pub use ntp::{Ntp, NtpAuthenticationKey, NtpHost};
+pub use ntp::{Ntp, NtpAuthenticationKey, NtpBroadcast, NtpHost, NtpHostNts, NtpNts, NtpRestriction, NtpThreshold};
 pub use packet_forwarding_options::{
     HwMonitorProfile, HwResourceList, HwResourceMonitor, PacketForwardingOptions, PfeFirewall, PfeSystemProfile,
     RecycleBandwidthProfile,
