@@ -27,6 +27,7 @@ mod address;
 mod dhcp;
 mod ethernet_switching;
 mod filter;
+mod next_hop_tunnel;
 mod policer;
 mod rpf_check;
 mod sampling;
@@ -38,6 +39,7 @@ pub use address::{
 pub use dhcp::{DhcpClient, DhcpClientIdentifier, Dhcpv6Client, PrefixDelegating, RouterAdvertisementInterface};
 pub use ethernet_switching::EthernetSwitching;
 pub use filter::FamilyFilter;
+pub use next_hop_tunnel::NextHopTunnel;
 pub use policer::FamilyPolicer;
 pub use rpf_check::RpfCheck;
 pub use sampling::FamilySampling;
@@ -51,6 +53,7 @@ use asterust::config::ConfigLine;
 use dhcp::{parse_dhcp_client, parse_dhcpv6_client};
 use ethernet_switching::parse_ethernet_switching;
 use filter::parse_filter;
+use next_hop_tunnel::parse_next_hop_tunnels;
 use policer::parse_policer;
 use rpf_check::parse_rpf_check;
 use sampling::parse_sampling;
@@ -113,6 +116,7 @@ pub struct UnitFamily {
     pub accounting: Option<FamilyAccounting>,
     pub targeted_broadcast: Option<TargetedBroadcast>,
     pub vlan_rewrite: Vec<VlanTranslation>,
+    pub next_hop_tunnel: Vec<NextHopTunnel>,
 }
 
 /// The mode of `dad-proxy` or `ndp-proxy`, written inside a block or after the keyword.
@@ -163,6 +167,7 @@ pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
         accounting: child_block(family, "accounting").map(parse_accounting),
         targeted_broadcast: child_block(family, "targeted-broadcast").map(parse_targeted_broadcast),
         vlan_rewrite: parse_vlan_rewrite(family),
+        next_hop_tunnel: parse_next_hop_tunnels(family),
     }
 }
 

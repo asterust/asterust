@@ -5,6 +5,11 @@
 //!
 //! - [unit (interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/unit-edit-interfaces.html)
 //! - [encapsulation (Logical Interface)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/encapsulation-edit-interfaces-logical.html)
+//! - [reassemble-packets](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/reassemble-packets-edit-interfaces.html)
+//! - [clear-dont-fragment-bit (Interfaces GRE Tunnels)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/clear-dont-fragment-bit-edit-interfaces.html)
+//! - [copy-tos-to-outer-ip-header](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/copy-tos-to-outer-ip-header-edit-interfaces.html)
+//! - [copy-tos-to-outer-ip-header-transit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/copy-tos-to-outer-ip-header-transit-edit-interfaces.html)
+//! - [extended-telemetry](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/extended-telemetry-edit-interfaces-interface-unit.html)
 //! - [alias](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/alias-edit-interfaces.html)
 //! - [bandwidth (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bandwidth-edit-interfaces.html)
 //! - [arp-resp](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interface-edit-arp-resp.html)
@@ -40,9 +45,9 @@ pub use demux::{
 pub use demux_options::{AdvisoryOptions, DemuxOptions};
 pub use family::{
     AddressArp, BandwidthThreshold, DhcpClient, DhcpClientIdentifier, Dhcpv6Client, EthernetSwitching,
-    FamilyAccounting, FamilyFilter, FamilyPolicer, FamilySampling, PrefixDelegating, RouterAdvertisementInterface,
-    RpfCheck, TargetedBroadcast, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnnumberedAddress,
-    VlanTranslation, VrrpGroup, VrrpInheritFrom, VrrpTrack,
+    FamilyAccounting, FamilyFilter, FamilyPolicer, FamilySampling, NextHopTunnel, PrefixDelegating,
+    RouterAdvertisementInterface, RpfCheck, TargetedBroadcast, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily,
+    UnnumberedAddress, VlanTranslation, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 pub use pppoe_options::PppoeOptions;
 pub use pppoe_underlying_options::{DuplicateProtection, PppoeUnderlyingOptions, ShortCycleProtection};
@@ -105,6 +110,11 @@ pub struct InterfaceUnit {
     pub per_session_scheduler: bool,
     pub point_to_point: bool,
     pub multipoint: bool,
+    pub reassemble_packets: bool,
+    pub clear_dont_fragment_bit: bool,
+    pub copy_tos_to_outer_ip_header: bool,
+    pub copy_tos_to_outer_ip_header_transit: bool,
+    pub extended_telemetry: bool,
     /// `proxy-macip-advertisement` on an IRB unit.
     pub proxy_macip_advertisement: bool,
     /// `enhanced-convergence` on an IRB unit.
@@ -194,6 +204,11 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
         per_session_scheduler: has_leaf(unit, "per-session-scheduler"),
         point_to_point: has_leaf(unit, "point-to-point"),
         multipoint: has_leaf(unit, "multipoint"),
+        reassemble_packets: has_leaf(unit, "reassemble-packets"),
+        clear_dont_fragment_bit: has_leaf(unit, "clear-dont-fragment-bit"),
+        copy_tos_to_outer_ip_header: has_leaf(unit, "copy-tos-to-outer-ip-header"),
+        copy_tos_to_outer_ip_header_transit: has_leaf(unit, "copy-tos-to-outer-ip-header-transit"),
+        extended_telemetry: has_leaf(unit, "extended-telemetry"),
         proxy_macip_advertisement: has_leaf(unit, "proxy-macip-advertisement"),
         enhanced_convergence: has_leaf(unit, "enhanced-convergence"),
         virtual_gateway_v4_mac: arg_of(unit, "virtual-gateway-v4-mac").map(str::to_string),
@@ -263,6 +278,104 @@ interfaces {
 
     // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
     // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn extracts_tunnel_options_and_vxlan_gpe() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    gr-0/0/0 {
+        unit 0 {
+            reassemble-packets;
+            clear-dont-fragment-bit;
+            copy-tos-to-outer-ip-header;
+            copy-tos-to-outer-ip-header-transit;
+            extended-telemetry;
+            tunnel {
+                allow-fragmentation;
+                do-not-fragment;
+                no-path-mtu-discovery;
+                ttl 64;
+                traffic-class 8;
+                backup-destination 192.0.2.7;
+                encapsulation gre {
+                    tunnel-routing-instance {
+                        routing-instance RI1;
+                    }
+                }
+            }
+            family inet {
+                next-hop-tunnel 10.0.0.1 ipsec-vpn vpn1;
+                next-hop-tunnel 10.0.0.2 ipsec-vpn vpn2;
+            }
+        }
+    }
+    fti0 {
+        unit 0 {
+            tunnel {
+                path-mtu-discovery;
+                encapsulation vxlan-gpe {
+                    source {
+                        address 192.0.2.1;
+                        interface lo0.0;
+                    }
+                    destination {
+                        address 192.0.2.2;
+                    }
+                    destination-udp-port 4790;
+                    source-udp-port-range {
+                        min 49152;
+                        max 65535;
+                    }
+                    tunnel-endpoint vxlan;
+                    vni 5000;
+                    allow-fragmentation;
+                }
+            }
+        }
+        unit 1 {
+            tunnel {
+                encapsulation udp;
+            }
+        }
+    }
+}
+"#,
+        ));
+        let gr = &ifaces[0].units[0];
+        assert!(gr.reassemble_packets && gr.clear_dont_fragment_bit && gr.extended_telemetry);
+        assert!(gr.copy_tos_to_outer_ip_header && gr.copy_tos_to_outer_ip_header_transit);
+        let tunnel = gr.tunnel.as_ref().unwrap();
+        assert!(tunnel.allow_fragmentation && tunnel.do_not_fragment);
+        assert_eq!(tunnel.path_mtu_discovery, Some(false));
+        assert_eq!(tunnel.ttl.as_deref(), Some("64"));
+        assert_eq!(tunnel.traffic_class.as_deref(), Some("8"));
+        assert_eq!(tunnel.backup_destination.as_deref(), Some("192.0.2.7"));
+        assert_eq!(tunnel.tunnel_routing_instance.as_deref(), Some("RI1"));
+        let hops = &gr.family_settings[0].next_hop_tunnel;
+        assert_eq!(hops.len(), 2);
+        assert_eq!(hops[1].gateway_address, "10.0.0.2");
+        assert_eq!(hops[1].ipsec_vpn, "vpn2");
+
+        let fti = ifaces[1].units[0].tunnel.as_ref().unwrap();
+        assert_eq!(fti.encapsulation.as_deref(), Some("vxlan-gpe"));
+        assert_eq!(fti.source_address.as_deref(), Some("192.0.2.1"));
+        assert_eq!(fti.source_interface.as_deref(), Some("lo0.0"));
+        assert_eq!(fti.destination_address.as_deref(), Some("192.0.2.2"));
+        assert_eq!(fti.destination_udp_port.as_deref(), Some("4790"));
+        assert_eq!(fti.source_udp_port_min.as_deref(), Some("49152"));
+        assert_eq!(fti.source_udp_port_max.as_deref(), Some("65535"));
+        assert_eq!(fti.tunnel_endpoint.as_deref(), Some("vxlan"));
+        assert_eq!(fti.vni.as_deref(), Some("5000"));
+        assert!(fti.allow_fragmentation);
+        assert_eq!(fti.path_mtu_discovery, Some(true));
+
+        let plain = ifaces[1].units[1].tunnel.as_ref().unwrap();
+        assert!(!plain.allow_fragmentation && plain.ttl.is_none() && plain.vni.is_none());
+        assert!(plain.path_mtu_discovery.is_none() && plain.tunnel_routing_instance.is_none());
+        assert!(!ifaces[1].units[1].reassemble_packets && !ifaces[1].units[1].extended_telemetry);
+    }
+
     #[test]
     fn extracts_unit_scalars_and_flags() {
         let ifaces = interfaces(&juniper::parse_braces(

@@ -4,9 +4,19 @@
 //! # See also
 //!
 //! - [tunnel (FTI)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/tunnel-edit-interfaces-fti.html)
+//! - [allow-fragmentation](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/allow-fragmentation-edit-interfaces.html)
+//! - [allow-fragmentation (fti)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/allow-fragmentation.html)
+//! - [do-not-fragment](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/do-not-fragment-edit-interfaces.html)
+//! - [path-mtu-discovery (Tunnel)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/path-mtu-discovery-edit-interfaces.html)
+//! - [ttl](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ttl-edit-interfaces.html)
+//! - [traffic-class (Tunnels)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traffic-class-tunnels-edit-interfaces.html)
+//! - [backup-destination](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/backup-destination-edit-interfaces.html)
+//! - [tunnel-routing-instance](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/tunnel-routing-instance-edit-interfaces-interface-unit-tunnel-encapsulation-gre.html)
+//! - [vxlan-gpe (FTI)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/fti-vxlan-gpe.html)
+//! - [vni (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vni-interfaces-fti.html)
 //! - [udp (tunnel encapsulation)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/udp-edit-interfaces-unit-tunnel-encapsulation.html)
 
-use crate::{active_children, arg_of, child_block, has_leaf};
+use crate::{active_children, arg_of, child_block, has_leaf, statement_words, toggle, value_after};
 use asterust::config::ConfigLine;
 
 /// The `tunnel` of a logical unit, as written under `encapsulation`.
@@ -22,6 +32,25 @@ pub struct UnitTunnel {
     pub routing_instance: Option<String>,
     pub tunnel_termination: bool,
     pub virtual_loop: bool,
+    /// `allow-fragmentation`, written under `tunnel` or under its `encapsulation`.
+    pub allow_fragmentation: bool,
+    pub do_not_fragment: bool,
+    /// `Some(true)` for `path-mtu-discovery`, `Some(false)` for `no-path-mtu-discovery`.
+    pub path_mtu_discovery: Option<bool>,
+    pub ttl: Option<String>,
+    pub traffic_class: Option<String>,
+    pub backup_destination: Option<String>,
+    /// From `tunnel-routing-instance { routing-instance }` of a GRE encapsulation.
+    pub tunnel_routing_instance: Option<String>,
+    /// The `destination-udp-port` of a `vxlan-gpe` encapsulation.
+    pub destination_udp_port: Option<String>,
+    /// From `source-udp-port-range { min }`.
+    pub source_udp_port_min: Option<String>,
+    /// From `source-udp-port-range { max }`.
+    pub source_udp_port_max: Option<String>,
+    /// e.g. `vxlan`, from `tunnel-endpoint`.
+    pub tunnel_endpoint: Option<String>,
+    pub vni: Option<String>,
 }
 
 pub(super) fn parse_tunnel(unit: &ConfigLine) -> Option<UnitTunnel> {
@@ -31,6 +60,12 @@ pub(super) fn parse_tunnel(unit: &ConfigLine) -> Option<UnitTunnel> {
         encapsulation: encapsulation
             .and_then(|c| c.arg("encapsulation"))
             .map(|kind| kind.split_whitespace().next().unwrap_or(kind).to_string()),
+        allow_fragmentation: has_leaf(tunnel, "allow-fragmentation"),
+        do_not_fragment: has_leaf(tunnel, "do-not-fragment"),
+        path_mtu_discovery: toggle(tunnel, "path-mtu-discovery"),
+        ttl: arg_of(tunnel, "ttl").map(str::to_string),
+        traffic_class: arg_of(tunnel, "traffic-class").map(str::to_string),
+        backup_destination: arg_of(tunnel, "backup-destination").map(str::to_string),
         ..UnitTunnel::default()
     };
     if let Some(block) = encapsulation {
@@ -44,6 +79,16 @@ pub(super) fn parse_tunnel(unit: &ConfigLine) -> Option<UnitTunnel> {
         parsed.routing_instance = arg_of(block, "routing-instance").map(str::to_string);
         parsed.tunnel_termination = has_leaf(block, "tunnel-termination");
         parsed.virtual_loop = has_leaf(block, "virtual-loop");
+        parsed.allow_fragmentation |= has_leaf(block, "allow-fragmentation");
+        parsed.tunnel_routing_instance = child_block(block, "tunnel-routing-instance")
+            .and_then(|t| arg_of(t, "routing-instance"))
+            .map(str::to_string);
+        parsed.destination_udp_port = arg_of(block, "destination-udp-port").map(str::to_string);
+        let ports = statement_words(block, "source-udp-port-range");
+        parsed.source_udp_port_min = ports.as_ref().and_then(|w| value_after(w, "min"));
+        parsed.source_udp_port_max = ports.as_ref().and_then(|w| value_after(w, "max"));
+        parsed.tunnel_endpoint = arg_of(block, "tunnel-endpoint").map(str::to_string);
+        parsed.vni = arg_of(block, "vni").map(str::to_string);
     }
     Some(parsed)
 }
