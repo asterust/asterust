@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.11](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.10...asterust-junos-v0.5.11) - 2026-12-01
+
+### Added
+
+- *(junos)* read the last unmatched system statements
+- *(junos)* read the system subscriber and DHCP server services
+- *(junos)* read the system dhcp-local-server statements
+- *(junos)* read the remaining small system statements
+
 ## [0.5.10](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.9...asterust-junos-v0.5.10) - 2026-12-01
 
 ### Added
