@@ -35,6 +35,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `services::rpm::twamp` | `services rpm twamp` |
 | `services::monitoring::twamp` | `services monitoring twamp` (Junos OS Evolved) |
 | `system` | `system` |
+| `vlans` | `vlans` |
 
 The statements each module reads are listed in [docs/modules.md](https://github.com/asterust/asterust/blob/main/crates/asterust-junos/docs/modules.md).
 

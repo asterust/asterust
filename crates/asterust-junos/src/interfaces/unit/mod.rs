@@ -72,7 +72,7 @@ use pppoe_underlying_options::parse_pppoe_underlying_options;
 use rpm::parse_rpm;
 use tunnel::parse_tunnel;
 use vlan_map::parse_vlan_map;
-use vlan_tags::parse_vlan_tags;
+pub(crate) use vlan_tags::parse_vlan_tags;
 
 /// A logical `unit <n>` of an interface. Addresses are the raw `address` values (e.g.
 /// `"10.0.0.1/24"`; IS-IS NETs for `family iso`).

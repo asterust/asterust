@@ -93,6 +93,7 @@ pub use redundant_ether_options::RedundantEtherOptions;
 pub use services_options::{ServicesOptions, ServicesSyslog, ServicesSyslogHost, SessionLimit};
 pub use targeted_options::TargetedOptions;
 pub use tca::Tca;
+pub(crate) use unit::parse_vlan_tags;
 pub use unit::{
     AcceptedMac, AddressArp, AdvisoryOptions, BandwidthThreshold, Demux, DemuxAddressRanges, DemuxDynamicProfile,
     DemuxFamily, DemuxNetwork, DemuxOptions, DemuxRange, DemuxUsernameInclude, DhcpClient, DhcpClientIdentifier,

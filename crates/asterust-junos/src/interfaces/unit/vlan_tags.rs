@@ -21,7 +21,7 @@ pub struct VlanTags {
     pub inner_list: Vec<String>,
 }
 
-pub(super) fn parse_vlan_tags(unit: &ConfigLine) -> Option<VlanTags> {
+pub(crate) fn parse_vlan_tags(unit: &ConfigLine) -> Option<VlanTags> {
     let words = statement_words(unit, "vlan-tags")?;
     Some(VlanTags {
         outer: value_after(&words, "outer"),
