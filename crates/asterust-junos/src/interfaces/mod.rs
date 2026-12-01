@@ -28,6 +28,7 @@
 //! - [no-gratuitous-arp-request](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-gratuitous-arp-request-edit-interfaces-port-security.html)
 
 mod aggregated_ether_options;
+mod aggregated_inline_services_options;
 mod auto_configure;
 mod es_options;
 mod esi;
@@ -39,11 +40,15 @@ mod interface_set;
 mod keepalives;
 mod layer2_policer;
 mod link_degrade_monitor;
+mod load_balancing_options;
 mod logical_tunnel_options;
 mod multi_chassis_protection;
+mod multiservice_options;
 mod optics_options;
 mod otn_options;
+mod redundancy_options;
 mod redundant_ether_options;
+mod services_options;
 mod tca;
 mod unit;
 
@@ -51,6 +56,7 @@ pub use aggregated_ether_options::{
     AggregatedEtherOptions, BfdDamping, BfdLivenessDetection, Dlb, Lacp, LinkProtection, LinkProtectionSubGroup,
     LoadBalance, McAe, McAeEvents, RebalancePeriodic,
 };
+pub use aggregated_inline_services_options::AggregatedInlineServicesOptions;
 pub use auto_configure::{AutoConfigure, AutoConfigureProfile, AutoConfigureRanges};
 pub use es_options::EsOptions;
 pub use esi::{Esi, EsiAutoDerive, EsiDfElectionType, EsiDfGranularity, EsiPreference, EsiSystemMac};
@@ -64,11 +70,15 @@ pub use interface_set::{interface_sets, InterfaceSet, InterfaceSetMember};
 pub use keepalives::Keepalives;
 pub use layer2_policer::Layer2Policer;
 pub use link_degrade_monitor::{LinkDegradeMonitor, LinkDegradeThresholds};
+pub use load_balancing_options::LoadBalancingOptions;
 pub use logical_tunnel_options::{logical_tunnel_options, LogicalTunnelOptions};
 pub use multi_chassis_protection::MultiChassisProtection;
+pub use multiservice_options::MultiserviceOptions;
 pub use optics_options::{OpticsApplication, OpticsLowLight, OpticsOptions};
 pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, PreemptiveFastReroute, SignalDegrade};
+pub use redundancy_options::RedundancyOptions;
 pub use redundant_ether_options::RedundantEtherOptions;
+pub use services_options::{ServicesOptions, ServicesSyslog, ServicesSyslogHost, SessionLimit};
 pub use tca::Tca;
 pub use unit::{
     AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit,
@@ -78,6 +88,7 @@ pub use unit::{
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, toggle, top_level};
 use aggregated_ether_options::parse_aggregated_ether_options;
+use aggregated_inline_services_options::parse_aggregated_inline_services_options;
 use asterust::config::{Config, ConfigLine};
 use auto_configure::parse_auto_configure;
 use es_options::parse_es_options;
@@ -88,10 +99,14 @@ use hold_time::parse_hold_time;
 use keepalives::parse_keepalives;
 use layer2_policer::parse_layer2_policer;
 use link_degrade_monitor::parse_link_degrade_monitor;
+use load_balancing_options::parse_load_balancing_options;
 use multi_chassis_protection::parse_multi_chassis_protection;
+use multiservice_options::parse_multiservice_options;
 use optics_options::parse_optics_options;
 use otn_options::parse_otn_options;
+use redundancy_options::parse_redundancy_options;
 use redundant_ether_options::parse_redundant_ether_options;
+use services_options::parse_services_options;
 use unit::parse_unit;
 
 /// A physical or loopback interface such as `ge-0/0/0` or `lo0`.
@@ -146,6 +161,11 @@ pub struct Interface {
     pub es_options: Option<EsOptions>,
     pub multi_chassis_protection: Option<MultiChassisProtection>,
     pub esi: Option<Esi>,
+    pub aggregated_inline_services_options: Option<AggregatedInlineServicesOptions>,
+    pub load_balancing_options: Option<LoadBalancingOptions>,
+    pub multiservice_options: Option<MultiserviceOptions>,
+    pub redundancy_options: Option<RedundancyOptions>,
+    pub services_options: Option<ServicesOptions>,
     pub units: Vec<InterfaceUnit>,
 }
 
@@ -219,6 +239,12 @@ fn parse_interface(line: &ConfigLine) -> Interface {
         es_options: child_block(line, "es-options").map(parse_es_options),
         multi_chassis_protection: parse_multi_chassis_protection(line),
         esi: parse_esi(line),
+        aggregated_inline_services_options: child_block(line, "aggregated-inline-services-options")
+            .map(parse_aggregated_inline_services_options),
+        load_balancing_options: child_block(line, "load-balancing-options").map(parse_load_balancing_options),
+        multiservice_options: child_block(line, "multiservice-options").map(parse_multiservice_options),
+        redundancy_options: child_block(line, "redundancy-options").map(parse_redundancy_options),
+        services_options: child_block(line, "services-options").map(parse_services_options),
         units: named_children(line, "unit")
             .map(|(number, unit)| parse_unit(number, unit))
             .collect(),
