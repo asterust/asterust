@@ -13,6 +13,7 @@
 use crate::protocols::bgp::{parse_srv6, BgpSrv6};
 use crate::protocols::l2vpn::{parse_l2vpn, L2vpn};
 use crate::protocols::lldp::{parse_lldp, Lldp};
+use crate::protocols::pim::{parse_pim, Pim};
 use crate::{active_children, arg_of, args_of, child_block, list_values, top_level};
 use asterust::config::{Config, ConfigLine};
 
@@ -39,6 +40,8 @@ pub struct RoutingInstance {
     pub l2vpn: Option<L2vpn>,
     /// `protocols lldp` of the instance.
     pub lldp: Option<Lldp>,
+    /// `protocols pim` of the instance, including its `mdt` and `mvpn`.
+    pub pim: Option<Pim>,
 }
 
 impl RoutingInstance {
@@ -100,6 +103,9 @@ fn parse_instance(line: &ConfigLine) -> RoutingInstance {
         lldp: child_block(line, "protocols")
             .and_then(|protocols| child_block(protocols, "lldp"))
             .map(parse_lldp),
+        pim: child_block(line, "protocols")
+            .and_then(|protocols| child_block(protocols, "pim"))
+            .map(parse_pim),
     }
 }
 
