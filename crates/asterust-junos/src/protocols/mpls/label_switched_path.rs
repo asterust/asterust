@@ -22,6 +22,7 @@
 //! - [description (Protocols MPLS)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/description-edit-protocols-mpls.html)
 //! - [Basic MPLS Configuration](https://networkingdocs.hpe.com/documentation/us/en/software/junos/mpls/topics/topic-map/mpls-basic-configuration.html)
 
+use super::lsp_attributes::{parse_lsp_attributes, MplsLspAttributes};
 use super::lsp_path::{parse_admin_group, parse_paths, MplsAdminGroupConstraints, MplsLspPath};
 use crate::{active_children, arg_of, args_of, child_block, first_word, has_leaf, list_values, toggle};
 use asterust::config::ConfigLine;
@@ -38,7 +39,7 @@ pub struct MplsFastReroute {
     pub include_any: Vec<String>,
 }
 
-/// A `label-switched-path <name>`. The `auto-bandwidth`, `lsp-attributes`, `policing`, `p2mp`, `traceoptions` and
+/// A `label-switched-path <name>`. The `auto-bandwidth`, `policing`, `p2mp`, `traceoptions` and
 /// per-class-type `bandwidth` blocks are not extracted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -84,6 +85,7 @@ pub struct MplsLabelSwitchedPath {
     /// The prefixes of `install`, which are installed in `inet.3` while the LSP is up.
     pub install: Vec<String>,
     pub fast_reroute: Option<MplsFastReroute>,
+    pub lsp_attributes: Option<MplsLspAttributes>,
     pub primary: Vec<MplsLspPath>,
     pub secondary: Vec<MplsLspPath>,
 }
@@ -130,6 +132,7 @@ pub(super) fn parse_label_switched_path(name: &str, lsp: &ConfigLine) -> MplsLab
             .map(str::to_string)
             .collect(),
         fast_reroute: child_block(lsp, "fast-reroute").map(parse_fast_reroute),
+        lsp_attributes: child_block(lsp, "lsp-attributes").map(parse_lsp_attributes),
         primary: parse_paths(lsp, "primary"),
         secondary: parse_paths(lsp, "secondary"),
     }
