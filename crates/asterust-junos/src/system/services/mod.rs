@@ -7,9 +7,11 @@
 
 mod dhcp_local_server;
 mod dns;
+mod dynamic_dns;
 mod extension_service;
 mod flow_tap_dtcp;
 mod ftp;
+mod grpc_tunnel;
 mod http_servers;
 mod inband_ztp;
 mod jeb;
@@ -27,14 +29,17 @@ mod static_subscribers;
 mod subscriber_management;
 mod telnet;
 mod web_management;
+mod webapi;
 mod xnm_clear_text;
 mod xnm_ssl;
 
 pub use dhcp_local_server::{DhcpLocalServer, DhcpLocalServerGroup};
 pub use dns::{Dns, DnsCacheEntry, DnsDomain, DnsProxy, DnsView, Dnssec};
+pub use dynamic_dns::DynamicDnsClient;
 pub use extension_service::{ExtensionService, GrpcService, GrpcSsl, JetNotification};
 pub use flow_tap_dtcp::{FlowTapDtcp, FlowTapDtcpSsh};
 pub use ftp::FtpService;
+pub use grpc_tunnel::{GrpcTunnel, GrpcTunnelServer};
 pub use http_servers::{HttpServer, HttpServerTls};
 pub use inband_ztp::InbandZtp;
 pub use jeb::{Jeb, JebTls};
@@ -55,6 +60,7 @@ pub use static_subscribers::{StaticSubscriberGroup, StaticSubscriberProfile, Sta
 pub use subscriber_management::{RedundancyInterface, SubscriberManagement, SubscriberRedundancy};
 pub use telnet::TelnetService;
 pub use web_management::{WebManagement, WebManagementHttp, WebManagementHttps, WebManagementVirtualDomain};
+pub use webapi::{Webapi, WebapiHttps, WebapiUser};
 pub use xnm_clear_text::XnmClearText;
 pub use xnm_ssl::XnmSsl;
 
@@ -63,9 +69,11 @@ use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use asterust::config::ConfigLine;
 use dhcp_local_server::parse_dhcp_local_server;
 use dns::parse_dns;
+use dynamic_dns::parse_dynamic_dns;
 use extension_service::parse_extension_service;
 use flow_tap_dtcp::parse_flow_tap_dtcp;
 use ftp::parse_ftp;
+use grpc_tunnel::parse_grpc_tunnel;
 use http_servers::parse_http_servers;
 use inband_ztp::parse_inband_ztp;
 use jeb::parse_jeb;
@@ -83,6 +91,7 @@ use static_subscribers::parse_static_subscribers;
 use subscriber_management::parse_subscriber_management;
 use telnet::parse_telnet;
 use web_management::parse_web_management;
+use webapi::parse_webapi;
 use xnm_clear_text::parse_xnm_clear_text;
 use xnm_ssl::parse_xnm_ssl;
 
@@ -128,6 +137,9 @@ pub struct Services {
     pub outbound_ssh_traceoptions: Option<Traceoptions>,
     pub resource_monitor: Option<ResourceMonitor>,
     pub dns: Option<Dns>,
+    pub dynamic_dns: Vec<DynamicDnsClient>,
+    pub grpc_tunnel: Option<GrpcTunnel>,
+    pub webapi: Option<Webapi>,
 }
 
 pub(super) fn parse_services(services: &ConfigLine) -> Services {
@@ -172,6 +184,11 @@ pub(super) fn parse_services(services: &ConfigLine) -> Services {
         outbound_ssh_traceoptions: child_block(services, "outbound-ssh").and_then(parse_traceoptions),
         resource_monitor: child_block(services, "resource-monitor").map(parse_resource_monitor),
         dns: child_block(services, "dns").map(parse_dns),
+        dynamic_dns: child_block(services, "dynamic-dns")
+            .map(parse_dynamic_dns)
+            .unwrap_or_default(),
+        grpc_tunnel: child_block(services, "grpc-tunnel").map(parse_grpc_tunnel),
+        webapi: child_block(services, "webapi").map(parse_webapi),
     }
 }
 

@@ -4,6 +4,7 @@
 //! # See also
 //!
 //! - [syslog (System)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/syslog-edit-system.html)
+//! - [grpc-replay](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/edit-system-syslog-grpc-replay.html)
 //! - [console (System Logging)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/console-edit-system-syslog.html)
 //! - [routing-instance (Syslog)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/routing-instance-edit-system-syslog.html)
 //! - [server (syslog)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/server-edit-system-syslog.html)
@@ -17,7 +18,7 @@ pub use archive::SyslogArchive;
 pub use file::{SyslogStructuredData, SyslogTarget};
 pub use host::SyslogHost;
 
-use crate::{active_children, arg_of, child_block, has_leaf, named_children};
+use crate::{active_children, arg_of, child_block, has_leaf, named_children, value_after};
 use archive::parse_archive;
 use asterust::config::ConfigLine;
 use file::files;
@@ -32,6 +33,16 @@ pub struct SyslogRule {
     pub facility: String,
     /// e.g. `"info"`, `"notice"`, `"any"`, `"none"`.
     pub severity: String,
+}
+
+/// The `grpc-replay` statement: which stored events are replayed before the live ones.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct GrpcReplay {
+    /// Minutes, from `last`.
+    pub last_minutes: Option<String>,
+    pub facility: Option<String>,
+    pub priority: Option<String>,
 }
 
 /// The `system syslog` configuration.
@@ -52,6 +63,7 @@ pub struct Syslog {
     /// From `console { application-status (any | error); }`.
     pub console_application_status: Option<String>,
     pub routing_instance: Option<String>,
+    pub grpc_replay: Option<GrpcReplay>,
     /// The routing instances (or `all` or `default`) disabled in `server { routing-instances ... { disable; } }`.
     pub server_disabled_routing_instances: Vec<String>,
 }
@@ -99,6 +111,14 @@ pub(super) fn parse_syslog(syslog: &ConfigLine) -> Syslog {
             .and_then(|console| arg_of(console, "application-status"))
             .map(str::to_string),
         routing_instance: arg_of(syslog, "routing-instance").map(str::to_string),
+        grpc_replay: arg_of(syslog, "grpc-replay").map(|arg| {
+            let words: Vec<&str> = arg.split_whitespace().collect();
+            GrpcReplay {
+                last_minutes: value_after(&words, "last"),
+                facility: value_after(&words, "facility"),
+                priority: value_after(&words, "priority"),
+            }
+        }),
         server_disabled_routing_instances: child_block(syslog, "server")
             .map(|server| {
                 named_children(server, "routing-instances")
@@ -254,6 +274,21 @@ system {
         assert_eq!(plain.match_regex, None);
 
         assert_eq!(syslog.users[0].match_regex.as_deref(), Some("commit"));
+    }
+
+    #[test]
+    fn extracts_grpc_replay() {
+        let replay = system(&juniper::parse_braces(
+            "system {\n    syslog {\n        grpc-replay last 10 facility daemon priority error;\n    }\n}\n",
+        ))
+        .unwrap()
+        .syslog
+        .unwrap()
+        .grpc_replay
+        .unwrap();
+        assert_eq!(replay.last_minutes.as_deref(), Some("10"));
+        assert_eq!(replay.facility.as_deref(), Some("daemon"));
+        assert_eq!(replay.priority.as_deref(), Some("error"));
     }
 
     #[test]
