@@ -4,12 +4,23 @@
 //! # See also
 //!
 //! - [host (System)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/host-edit-system.html)
+//! - [tlsdetails](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/tlsdetails.html)
 //! - [transport (System Syslog)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/system-syslog-host-transport.html)
 //! - [match-strings](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/match-string-edit-system-syslog-file.html)
 
 use super::{syslog_rules, SyslogRule};
-use crate::{arg_of, args_of, has_leaf, list_values};
+use crate::{arg_of, args_of, child_block, has_leaf, list_values, named_children};
 use asterust::config::ConfigLine;
+
+/// The `tlsdetails` block of a syslog host: how the TLS connection is authenticated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SyslogTlsDetails {
+    pub local_certificate: Option<String>,
+    pub trusted_ca_group: Option<String>,
+    /// The `ca-profiles` of the trusted CA group.
+    pub ca_profiles: Vec<String>,
+}
 
 /// A `host <address>` destination.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +43,7 @@ pub struct SyslogHost {
     pub match_strings: Vec<String>,
     /// `tcp`, `tls` or `udp`.
     pub transport: Option<String>,
+    pub tls_details: Option<SyslogTlsDetails>,
 }
 
 pub(super) fn parse_host(address: &str, host: &ConfigLine) -> SyslogHost {
@@ -52,5 +64,20 @@ pub(super) fn parse_host(address: &str, host: &ConfigLine) -> SyslogHost {
             .flat_map(list_values)
             .collect(),
         transport: arg_of(host, "transport").map(str::to_string),
+        tls_details: child_block(host, "tlsdetails").map(|tls| {
+            let group = named_children(tls, "trusted-ca-group").next();
+            SyslogTlsDetails {
+                local_certificate: arg_of(tls, "local-certificate").map(str::to_string),
+                trusted_ca_group: group.map(|(name, _)| name.to_string()),
+                ca_profiles: group
+                    .map(|(_, block)| {
+                        args_of(block, "ca-profiles")
+                            .into_iter()
+                            .flat_map(list_values)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            }
+        }),
     }
 }

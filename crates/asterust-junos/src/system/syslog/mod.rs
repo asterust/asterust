@@ -16,7 +16,7 @@ mod user;
 
 pub use archive::SyslogArchive;
 pub use file::{SyslogStructuredData, SyslogTarget};
-pub use host::SyslogHost;
+pub use host::{SyslogHost, SyslogTlsDetails};
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, value_after};
 use archive::parse_archive;
@@ -274,6 +274,22 @@ system {
         assert_eq!(plain.match_regex, None);
 
         assert_eq!(syslog.users[0].match_regex.as_deref(), Some("commit"));
+    }
+
+    #[test]
+    fn extracts_the_host_tls_details() {
+        let host = system(&juniper::parse_braces(
+            "system {\n    syslog {\n        host 192.0.2.5 {\n            any notice;\n            transport tls;\n            tlsdetails {\n                local-certificate syslog-cert;\n                trusted-ca-group tcg1 {\n                    ca-profiles [ ca1 ca2 ];\n                }\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .syslog
+        .unwrap()
+        .hosts
+        .remove(0);
+        let tls = host.tls_details.unwrap();
+        assert_eq!(tls.local_certificate.as_deref(), Some("syslog-cert"));
+        assert_eq!(tls.trusted_ca_group.as_deref(), Some("tcg1"));
+        assert_eq!(tls.ca_profiles, ["ca1", "ca2"]);
     }
 
     #[test]

@@ -17,6 +17,8 @@
 //! - [resource-cleanup](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/resource-cleanup-edit-system.html)
 //! - [log (DHCP service)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dhcp-service-log-edit-systems.html)
 //! - [pic-services-logging](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pic-services-logging-system-processes.html)
+//! - [rib-sharding](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rib-sharding-edit-protocols-bgp.html)
+//! - [update-threading](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/update-threading.html)
 //! - [smg-service](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/smg-service-edit-system-processes.html)
 
 use crate::protocols::traceoptions::{parse_named_traceoptions, parse_traceoptions, Traceoptions};
@@ -77,6 +79,12 @@ pub struct Process {
     pub dhcpv6_snooping_file: Option<SnoopingFile>,
     /// `dhcp-service` `log session`.
     pub dhcp_session_log: Option<DhcpSessionLog>,
+    /// `routing` `bgp { rib-sharding { number-of-shards } }`.
+    pub bgp_rib_sharding_shards: Option<String>,
+    /// `routing` `bgp { update-threading { number-of-threads } }`.
+    pub bgp_update_threading_threads: Option<String>,
+    /// `routing` `bgp { update-threading { group-split-size } }`.
+    pub bgp_update_threading_group_split_size: Option<String>,
 }
 
 /// `<keyword> <location>;`, or a block with `location`, `write-interval` and `timeout`.
@@ -117,6 +125,8 @@ pub(super) fn parse_processes(processes: &ConfigLine) -> Vec<Process> {
             let mut name_and_rest = child.text.split_whitespace();
             let name = name_and_rest.next()?.to_string();
             let mut words = name_and_rest.chain(active_children(child).flat_map(|c| c.text.split_whitespace()));
+            let bgp = child_block(child, "bgp");
+            let threading = bgp.and_then(|bgp| child_block(bgp, "update-threading"));
             let mut process = Process {
                 name,
                 enabled: None,
@@ -133,6 +143,16 @@ pub(super) fn parse_processes(processes: &ConfigLine) -> Vec<Process> {
                 dhcp_snooping_file: snooping_file(child, "dhcp-snooping-file"),
                 dhcpv6_snooping_file: snooping_file(child, "dhcpv6-snooping-file"),
                 dhcp_session_log: session_log(child),
+                bgp_rib_sharding_shards: bgp
+                    .and_then(|bgp| child_block(bgp, "rib-sharding"))
+                    .and_then(|sharding| arg_of(sharding, "number-of-shards"))
+                    .map(str::to_string),
+                bgp_update_threading_threads: threading
+                    .and_then(|t| arg_of(t, "number-of-threads"))
+                    .map(str::to_string),
+                bgp_update_threading_group_split_size: threading
+                    .and_then(|t| arg_of(t, "group-split-size"))
+                    .map(str::to_string),
             };
             while let Some(word) = words.next() {
                 match word {
@@ -329,6 +349,19 @@ system {
         assert!(!log.dhcpv6_client);
         assert_eq!(processes[1].name, "pic-services-logging");
         assert!(processes[1].dhcp_session_log.is_none());
+    }
+
+    #[test]
+    fn extracts_the_routing_process_bgp_threading() {
+        let routing = system(&juniper::parse_braces(
+            "system {\n    processes {\n        routing {\n            bgp {\n                rib-sharding {\n                    number-of-shards 4;\n                }\n                update-threading {\n                    number-of-threads 8;\n                    group-split-size 50;\n                }\n            }\n        }\n    }\n}\n",
+        ))
+        .unwrap()
+        .processes
+        .remove(0);
+        assert_eq!(routing.bgp_rib_sharding_shards.as_deref(), Some("4"));
+        assert_eq!(routing.bgp_update_threading_threads.as_deref(), Some("8"));
+        assert_eq!(routing.bgp_update_threading_group_split_size.as_deref(), Some("50"));
     }
 
     #[test]
