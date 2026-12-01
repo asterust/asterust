@@ -6,6 +6,7 @@
 //! - [`[edit protocols]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-protocols.html)
 
 pub mod bgp;
+pub mod connections;
 pub mod evpn;
 mod group_membership;
 pub mod igmp;
@@ -31,6 +32,10 @@ pub use bgp::{
     PathSelection, PeerAutoDiscovery, PrefixLimit, RemovePrivate,
 };
 pub use bgp::{BgpSrv6, BgpSrv6Locator, BgpSrv6MicroSid};
+pub use connections::{
+    ConnectionInterfaceSwitch, ConnectionLspSwitch, ConnectionP2mpReceiveSwitch, ConnectionP2mpTransmitSwitch,
+    ConnectionRemoteInterfaceSwitch, Connections,
+};
 pub use evpn::{
     Evpn, EvpnAssistedReplication, EvpnDuplicateMacDetection, EvpnInterface, EvpnMacLimit, EvpnMacList,
     EvpnRemoteIpHostRoutes, EvpnVniOptions, EvpnVrfTarget,
@@ -96,6 +101,7 @@ use asterust::config::Config;
 #[non_exhaustive]
 pub struct Protocols {
     pub bgp: Option<Bgp>,
+    pub connections: Option<Connections>,
     pub evpn: Option<Evpn>,
     pub igmp: Option<Igmp>,
     pub isis: Option<Isis>,
@@ -117,6 +123,7 @@ pub struct Protocols {
 pub fn protocols(config: &Config) -> Protocols {
     Protocols {
         bgp: bgp::bgp(config),
+        connections: connections::connections(config),
         evpn: evpn::evpn(config),
         igmp: igmp::igmp(config),
         isis: isis::isis(config),

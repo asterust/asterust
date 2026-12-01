@@ -11,6 +11,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `protocols::bgp` | `protocols bgp` |
 | `protocols::evpn` | `protocols evpn` |
 | `protocols::igmp` and `protocols::mld` | `protocols igmp` and `protocols mld` |
+| `protocols::connections` | `protocols connections` |
 | `protocols::isis` | `protocols isis` |
 | `protocols::l2vpn` | `routing-instances <name> protocols l2vpn` |
 | `protocols::ldp` | `protocols ldp` |
