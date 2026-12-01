@@ -4,6 +4,8 @@
 //! # See also
 //!
 //! - [`[edit protocols rsvp]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-protocols.html)
+//! - [graceful-deletion-timeout](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/graceful-deletion-timeout-edit-protocols-rsvp.html)
+//! - [rsvp (with associated-bidirectional-lsp)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rsvp-edit-protocols-mpls-ex-series.html)
 //! - [keep-multiplier](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/keep-multiplier-edit-protocols-rsvp.html)
 //! - [refresh-time](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/refresh-time-edit-protocols-rsvp.html)
 //! - [node-hello](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/node-hello-edit-protocols-rsvp.html)
@@ -19,14 +21,17 @@
 
 mod interface;
 mod link_protection;
+mod peer_interface;
 
 pub use interface::RsvpInterface;
 pub use link_protection::{RsvpBypass, RsvpLinkProtection};
+pub use peer_interface::RsvpPeerInterface;
 
 use super::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{arg_of, child_block, has_leaf, named_children, statement_words, toggle, top_level};
 use asterust::config::{Config, ConfigLine};
 use interface::parse_interface;
+use peer_interface::parse_peer_interface;
 
 /// The `preemption` setting.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,13 +55,18 @@ pub struct RsvpGracefulRestart {
     pub maximum_helper_restart_time: Option<String>,
 }
 
-/// The `protocols rsvp` configuration. The `peer-interface`, `no-cspf`, `bandwidth`-model and `update-threshold`
+/// The `protocols rsvp` configuration. The `no-cspf`, `bandwidth`-model and `update-threshold`
 /// statements outside interfaces are not extracted.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Rsvp {
     pub disable: bool,
     pub interfaces: Vec<RsvpInterface>,
+    pub peer_interfaces: Vec<RsvpPeerInterface>,
+    /// `associated-bidirectional-lsp single-sided-provisioning`.
+    pub associated_bidirectional_lsp_single_sided_provisioning: bool,
+    /// Seconds.
+    pub graceful_deletion_timeout: Option<String>,
     pub keep_multiplier: Option<String>,
     /// Seconds.
     pub refresh_time: Option<String>,
@@ -93,6 +103,12 @@ pub fn rsvp(config: &Config) -> Option<Rsvp> {
         interfaces: named_children(rsvp, "interface")
             .map(|(name, interface)| parse_interface(name, interface))
             .collect(),
+        peer_interfaces: named_children(rsvp, "peer-interface")
+            .map(|(name, peer)| parse_peer_interface(name, peer))
+            .collect(),
+        associated_bidirectional_lsp_single_sided_provisioning: statement_words(rsvp, "associated-bidirectional-lsp")
+            .is_some_and(|words| words.contains(&"single-sided-provisioning")),
+        graceful_deletion_timeout: field("graceful-deletion-timeout"),
         keep_multiplier: field("keep-multiplier"),
         refresh_time: field("refresh-time"),
         node_hello: toggle(rsvp, "node-hello"),
@@ -237,6 +253,90 @@ protocols {
     }
 }
 "#;
+
+    // Adapted from the MPLS Applications User Guide, GMPLS Configuration, Example: Configuring GMPLS RSVP-TE VLAN LSP
+    // Signaling (the `rsvp` block of the Results of Router PE1 and of Router CE1); see the README "Sources".
+    #[test]
+    fn reads_the_guide_peer_interfaces() {
+        let server = rsvp(&juniper::parse_braces(
+            r#"
+protocols {
+    rsvp {
+        associated-bidirectional-lsp single-sided-provisioning;
+        interface all;
+        interface fxp0.0 {
+            disable;
+        }
+        peer-interface CE1 {
+            dynamic-bidirectional-transport;
+        }
+    }
+}
+"#,
+        ))
+        .unwrap();
+        assert!(server.associated_bidirectional_lsp_single_sided_provisioning);
+        assert_eq!(server.peer_interfaces.len(), 1);
+        assert_eq!(server.peer_interfaces[0].name, "CE1");
+        assert!(server.peer_interfaces[0].dynamic_bidirectional_transport);
+        assert!(server.peer_interfaces[0]
+            .dynamic_bidirectional_transport_template
+            .is_none());
+
+        let client = rsvp(&juniper::parse_braces(
+            "protocols {\n    rsvp {\n        interface all;\n        peer-interface PE1;\n    }\n}\n",
+        ))
+        .unwrap();
+        assert!(!client.associated_bidirectional_lsp_single_sided_provisioning);
+        assert_eq!(client.peer_interfaces[0].name, "PE1");
+        assert!(!client.peer_interfaces[0].dynamic_bidirectional_transport);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_peer_interface_options() {
+        let rsvp = rsvp(&juniper::parse_braces(
+            r#"
+protocols {
+    rsvp {
+        graceful-deletion-timeout 60;
+        peer-interface P1 {
+            disable;
+            no-aggregate;
+            authentication-key "$9$peer";
+            dynamic-bidirectional-transport {
+                template T1;
+            }
+            hello-interval 9;
+            reliable;
+        }
+        peer-interface P2 {
+            aggregate;
+            no-reliable;
+            dynamic-bidirectional-transport template T2;
+        }
+    }
+}
+"#,
+        ))
+        .unwrap();
+        assert_eq!(rsvp.graceful_deletion_timeout.as_deref(), Some("60"));
+        let first = &rsvp.peer_interfaces[0];
+        assert!(first.disable && first.has_authentication_key);
+        assert_eq!(first.aggregate, Some(false));
+        assert_eq!(
+            first.authentication_key.as_ref().map(crate::Secret::expose),
+            crate::secret::expected("$9$peer")
+        );
+        assert_eq!(first.dynamic_bidirectional_transport_template.as_deref(), Some("T1"));
+        assert_eq!(first.hello_interval.as_deref(), Some("9"));
+        assert_eq!(first.reliable, Some(true));
+        let second = &rsvp.peer_interfaces[1];
+        assert_eq!(second.aggregate, Some(true));
+        assert_eq!(second.reliable, Some(false));
+        assert_eq!(second.dynamic_bidirectional_transport_template.as_deref(), Some("T2"));
+        assert!(!second.disable && !second.has_authentication_key && second.hello_interval.is_none());
+    }
 
     #[test]
     fn reads_the_guide_interfaces() {
