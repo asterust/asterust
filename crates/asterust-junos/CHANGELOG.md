@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.14](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.13...asterust-junos-v0.5.14) - 2026-12-01
+
+### Added
+
+- *(junos)* read rsvp peer-interface and the GMPLS bidirectional statements
+- *(junos)* read lsp-attributes of an MPLS label-switched path
+- *(junos)* read protocols link-management
+
+### Other
+
+- Merge pull request #250 from asterust/feat/junos-rsvp-gmpls-peer-interface
+- Merge pull request #249 from asterust/feat/junos-mpls-lsp-attributes
+- Merge pull request #248 from asterust/feat/junos-link-management
+
 ## [0.5.13](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.12...asterust-junos-v0.5.13) - 2026-12-01
 
 ### Added
