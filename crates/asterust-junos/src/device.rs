@@ -2,6 +2,7 @@
 
 use crate::class_of_service::{class_of_service, ClassOfService};
 use crate::firewall::{firewall, Firewall};
+use crate::forwarding_options::{forwarding_options, ForwardingOptions};
 use crate::interfaces::{interfaces, Interface};
 use crate::policy_options::{policy_options, PolicyOptions};
 use crate::protocols::{protocols, Protocols};
@@ -35,6 +36,7 @@ pub struct JunosDevice {
     pub routing_options: Option<RoutingOptions>,
     pub policy_options: Option<PolicyOptions>,
     pub firewall: Option<Firewall>,
+    pub forwarding_options: Option<ForwardingOptions>,
     pub services: Option<Services>,
     pub system: Option<System>,
 }
@@ -55,6 +57,7 @@ impl JunosDevice {
             routing_options: routing_options(&config),
             policy_options: policy_options(&config),
             firewall: firewall(&config),
+            forwarding_options: forwarding_options(&config),
             services: services(&config),
             system: system(&config),
             config,
