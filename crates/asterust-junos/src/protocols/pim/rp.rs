@@ -14,6 +14,7 @@
 //! - [dr-register-policy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dr-register-policy-edit-protocols-pim.html)
 //! - [rp-register-policy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rp-register-policy-edit-protocols-pim.html)
 //! - [embedded-rp](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/embedded-rp-edit-protocols-pim.html)
+//! - [group-rp-mapping](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/group-rp-mapping-edit-protocols-pim.html)
 //! - [register-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/register-limit-edit-protocols-pim.html)
 //! - [register-probe-time](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/register-probe-time-edit-protocols-pim.html)
 //! - [anycast-pim](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/anycast-pim-edit-protocols-pim.html)
@@ -143,6 +144,7 @@ pub struct PimRp {
     pub bootstrap_priority: Option<String>,
     pub dr_register_policies: Vec<String>,
     pub embedded_rp: Option<PimEmbeddedRp>,
+    pub group_rp_mapping: Option<PimLimits>,
     pub local: Option<PimLocalRp>,
     pub register_limit: Option<PimLimits>,
     pub register_probe_time: Option<String>,
@@ -263,6 +265,7 @@ pub(super) fn parse_rp(rp: &ConfigLine) -> PimRp {
                 })
                 .collect(),
         }),
+        group_rp_mapping: child_block(rp, "group-rp-mapping").map(parse_limits),
         register_limit: child_block(rp, "register-limit").map(parse_limits),
         register_probe_time: arg_of(rp, "register-probe-time").map(str::to_string),
         rp_register_policies: policies(rp, "rp-register-policy"),
