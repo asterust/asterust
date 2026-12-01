@@ -10,6 +10,7 @@
 //! - [client-identifier (DHCPv6 Client)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/client-identifier-edit-interfaces-dhcpv6-client.html)
 //! - [user-id](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/user-id-edit-interfaces-client-identifer.html)
 //! - [prefix (DHCP Client)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/prefix-edit-interfaces-client-identifier.html)
+//! - [no-dns-propagation](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interfaces-edit-no-dns-propagate.html)
 //! - [force-discover (DHCP Client)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dhcp-client-force-discover.html)
 //! - [lease-time](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/lease-time-edit-interfaces.html)
 //! - [lease-time (dhcp-client)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/lease-time-edit-interfaces-dhcp-client.html)
@@ -65,6 +66,7 @@ pub struct DhcpClient {
     /// Seconds or `infinite`.
     pub lease_time: Option<String>,
     pub no_dns_install: bool,
+    pub no_dns_propagation: bool,
     /// `options no-hostname`.
     pub options_no_hostname: bool,
     pub retransmission_attempt: Option<String>,
@@ -148,6 +150,7 @@ pub(super) fn parse_dhcp_client(client: &ConfigLine) -> DhcpClient {
         force_discover: has_leaf(client, "force-discover"),
         lease_time: value("lease-time"),
         no_dns_install: has_leaf(client, "no-dns-install"),
+        no_dns_propagation: has_leaf(client, "no-dns-propagation"),
         options_no_hostname: statement_words(client, "options").is_some_and(|words| words.contains(&"no-hostname")),
         retransmission_attempt: value("retransmission-attempt").or_else(|| value("retransmission-attempts")),
         retransmission_interval: value("retransmission-interval"),
@@ -238,6 +241,7 @@ interfaces {
                     force-discover;
                     lease-time infinite;
                     no-dns-install;
+                    no-dns-propagation;
                     options no-hostname;
                     retransmission-attempt 5;
                     retransmission-interval 4;
@@ -279,6 +283,7 @@ interfaces {
         assert_eq!(identifier.prefix, ["host-name", "routing-instance-name"]);
         assert!(identifier.ascii.is_none() && identifier.user_id_hexadecimal.is_none());
         assert!(client.force_discover && client.no_dns_install && client.options_no_hostname && client.update_server);
+        assert!(client.no_dns_propagation);
         assert_eq!(client.lease_time.as_deref(), Some("infinite"));
         assert_eq!(client.retransmission_attempt.as_deref(), Some("5"));
         assert_eq!(client.retransmission_interval.as_deref(), Some("4"));
