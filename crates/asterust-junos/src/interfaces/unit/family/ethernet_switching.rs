@@ -5,9 +5,10 @@
 //!
 //! # See also
 //!
+//! - [inter-switch-link](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/inter-swiitch-link-bridging.html)
 //! - [family ethernet-switching (EX Series and QFX Series)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/family-ethernet-switching-edit-interfaces-qfx-series-els.html)
 
-use crate::{arg_of, child_block, has_leaf, list_values, statements};
+use crate::{arg_of, child_block, has_leaf, list_values, statement_words, statements, value_after};
 use asterust::config::ConfigLine;
 
 /// The settings of a `family ethernet-switching`. The firewall filters are in [`UnitFamily::filter`].
@@ -33,6 +34,8 @@ pub struct EthernetSwitching {
     pub no_packet_flooding: bool,
     /// `no-trace-route` inside `no-packet-flooding`.
     pub no_trace_route: bool,
+    /// The primary VLAN of `inter-switch-link vlan members`.
+    pub inter_switch_link_vlan: Option<String>,
 }
 
 pub(super) fn parse_ethernet_switching(family: &ConfigLine) -> EthernetSwitching {
@@ -55,6 +58,8 @@ pub(super) fn parse_ethernet_switching(family: &ConfigLine) -> EthernetSwitching
         no_packet_flooding: has_leaf(family, "no-packet-flooding")
             || child_block(family, "no-packet-flooding").is_some(),
         no_trace_route: child_block(family, "no-packet-flooding").is_some_and(|b| has_leaf(b, "no-trace-route")),
+        inter_switch_link_vlan: statement_words(family, "inter-switch-link")
+            .and_then(|words| value_after(&words, "members")),
     }
 }
 

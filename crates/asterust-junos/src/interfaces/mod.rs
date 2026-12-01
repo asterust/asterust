@@ -91,10 +91,11 @@ pub use tca::Tca;
 pub use unit::{
     AcceptedMac, AddressArp, AdvisoryOptions, BandwidthThreshold, Demux, DemuxAddressRanges, DemuxDynamicProfile,
     DemuxFamily, DemuxNetwork, DemuxOptions, DemuxRange, DemuxUsernameInclude, DhcpClient, DhcpClientIdentifier,
-    Dhcpv6Client, DuplicateProtection, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit,
-    PolicerOverhead, PppoeOptions, PppoeUnderlyingOptions, PrefixDelegating, RouterAdvertisementInterface, RpfCheck,
-    ShortCycleProtection, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VirtualGatewayEsi,
-    VlanMap, VlanTags, VrrpGroup, VrrpInheritFrom, VrrpTrack,
+    Dhcpv6Client, DuplicateProtection, EthernetSwitching, FamilyAccounting, FamilyFilter, FamilyPolicer,
+    FamilySampling, InterfaceUnit, PolicerOverhead, PppoeOptions, PppoeUnderlyingOptions, PrefixDelegating,
+    RouterAdvertisementInterface, RpfCheck, ShortCycleProtection, TargetedBroadcast, TrackedInterface, TrackedRoute,
+    UnitAddress, UnitFamily, UnitTunnel, UnnumberedAddress, VirtualGatewayEsi, VlanMap, VlanTags, VlanTranslation,
+    VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, toggle, top_level};

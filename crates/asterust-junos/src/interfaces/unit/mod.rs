@@ -39,9 +39,10 @@ pub use demux::{
 };
 pub use demux_options::{AdvisoryOptions, DemuxOptions};
 pub use family::{
-    AddressArp, BandwidthThreshold, DhcpClient, DhcpClientIdentifier, Dhcpv6Client, EthernetSwitching, FamilyFilter,
-    FamilyPolicer, FamilySampling, PrefixDelegating, RouterAdvertisementInterface, RpfCheck, TrackedInterface,
-    TrackedRoute, UnitAddress, UnitFamily, VrrpGroup, VrrpInheritFrom, VrrpTrack,
+    AddressArp, BandwidthThreshold, DhcpClient, DhcpClientIdentifier, Dhcpv6Client, EthernetSwitching,
+    FamilyAccounting, FamilyFilter, FamilyPolicer, FamilySampling, PrefixDelegating, RouterAdvertisementInterface,
+    RpfCheck, TargetedBroadcast, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnnumberedAddress,
+    VlanTranslation, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 pub use pppoe_options::PppoeOptions;
 pub use pppoe_underlying_options::{DuplicateProtection, PppoeUnderlyingOptions, ShortCycleProtection};
