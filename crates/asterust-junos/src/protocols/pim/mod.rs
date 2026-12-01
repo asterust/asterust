@@ -2,7 +2,7 @@
 //! `protocols { pim { ... } }`.
 //!
 //! This covers the router-wide options, the interfaces and the rendezvous point settings. The `mdt` and `mvpn`
-//! statements are not extracted.
+//! statements are read when the block belongs to a routing instance.
 //!
 //! # See also
 //!
@@ -23,6 +23,8 @@
 //! - [reset-tracking-bit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/reset-tracking-bit-edit-protocols-pim.html)
 //! - [rib-group (Protocols PIM)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rib-group-edit-protocols-pim.html)
 //! - [rpf-selection](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rpf-selection-edit-protocols-pim.html)
+//! - [mdt](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mdt-edit-routing-instances.html)
+//! - [mvpn (Draft-Rosen MVPN)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mvpn-edit-routing-instances-protocols-pim.html)
 //! - [spt-threshold](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/spt-threshold-edit-protocols-pim.html)
 //! - [traceoptions (Protocols PIM)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-protocols-pim.html)
 //! - [Examples: Configuring PIM Sparse Mode](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast/topics/topic-map/mcast-pim-sparse-mode.html)
@@ -30,11 +32,15 @@
 
 mod interface;
 mod limits;
+mod mdt;
+mod mvpn;
 mod rp;
 mod rpf_selection;
 
 pub use interface::{PimBfd, PimDfElection, PimFamily, PimInterface, PimMultipleTriggeredJoins};
 pub use limits::{PimLimits, PimLimitsFamily};
+pub use mdt::{PimMdt, PimMdtGroup, PimMdtSource};
+pub use mvpn::{PimMvpn, PimMvpnFamily};
 pub use rp::{
     PimAnycast, PimAnycastRp, PimAutoRp, PimBidirectionalRp, PimBootstrapFamily, PimEmbeddedRp, PimLocalRp,
     PimLocalRpFamily, PimLocalRpOptions, PimRp, PimStaticRp,
@@ -43,9 +49,11 @@ pub use rpf_selection::{PimRpfSelection, PimRpfSelectionEntry, PimRpfSource};
 
 use super::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values, named_children, top_level};
-use asterust::config::Config;
+use asterust::config::{Config, ConfigLine};
 use interface::{parse_families, parse_interface};
 use limits::parse_limits;
+use mdt::parse_mdt;
+use mvpn::parse_mvpn;
 use rp::parse_rp;
 use rpf_selection::parse_rpf_selection;
 
@@ -77,8 +85,12 @@ pub struct Pim {
     pub join_load_balance: bool,
     /// Seconds.
     pub join_prune_timeout: Option<String>,
+    /// The data MDTs; only valid in `routing-instances <name> protocols pim`.
+    pub mdt: Option<PimMdt>,
     /// The policy of `mldp-inband-signalling`.
     pub mldp_inband_signalling_policy: Option<String>,
+    /// The draft-rosen MVPN control plane; only valid in `routing-instances <name> protocols pim`.
+    pub mvpn: Option<PimMvpn>,
     pub nonstop_routing: bool,
     /// Milliseconds.
     pub override_interval: Option<String>,
@@ -109,10 +121,14 @@ pub struct Pim {
 /// assert_eq!(pim.interfaces[0].mode.as_deref(), Some("sparse"));
 /// ```
 pub fn pim(config: &Config) -> Option<Pim> {
-    let pim = child_block(top_level(config, "protocols")?, "pim")?;
+    child_block(top_level(config, "protocols")?, "pim").map(parse_pim)
+}
+
+/// Reads a `pim` block, from `protocols` or from a routing instance.
+pub(crate) fn parse_pim(pim: &ConfigLine) -> Pim {
     let field = |keyword: &str| arg_of(pim, keyword).map(str::to_string);
     let policies = |keyword: &str| -> Vec<String> { args_of(pim, keyword).into_iter().flat_map(list_values).collect() };
-    Some(Pim {
+    Pim {
         disable: has_leaf(pim, "disable"),
         assert_timeout: field("assert-timeout"),
         dense_groups: child_block(pim, "dense-groups")
@@ -132,9 +148,11 @@ pub fn pim(config: &Config) -> Option<Pim> {
             .collect(),
         join_load_balance: has_leaf(pim, "join-load-balance"),
         join_prune_timeout: field("join-prune-timeout"),
+        mdt: child_block(pim, "mdt").map(parse_mdt),
         mldp_inband_signalling_policy: child_block(pim, "mldp-inband-signalling")
             .and_then(|block| arg_of(block, "policy"))
             .map(str::to_string),
+        mvpn: child_block(pim, "mvpn").map(parse_mvpn),
         nonstop_routing: has_leaf(pim, "nonstop-routing"),
         override_interval: field("override-interval"),
         propagation_delay: field("propagation-delay"),
@@ -151,7 +169,7 @@ pub fn pim(config: &Config) -> Option<Pim> {
             .into_iter()
             .flat_map(list_values)
             .collect(),
-    })
+    }
 }
 
 #[cfg(test)]
