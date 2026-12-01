@@ -12,11 +12,12 @@
 
 use crate::protocols::bgp::{parse_srv6, BgpSrv6};
 use crate::protocols::l2vpn::{parse_l2vpn, L2vpn};
+use crate::protocols::lldp::{parse_lldp, Lldp};
 use crate::{active_children, arg_of, args_of, child_block, list_values, top_level};
 use asterust::config::{Config, ConfigLine};
 
-/// A routing instance. Of the protocol configuration nested inside the instance only `bgp_srv6` and `l2vpn` are
-/// extracted.
+/// A routing instance. Of the protocol configuration nested inside the instance only `bgp_srv6`, `l2vpn` and `lldp`
+/// are extracted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RoutingInstance {
@@ -36,6 +37,8 @@ pub struct RoutingInstance {
     pub bgp_srv6: Option<BgpSrv6>,
     /// `protocols l2vpn`, the Layer 2 VPN of an `instance-type l2vpn` instance.
     pub l2vpn: Option<L2vpn>,
+    /// `protocols lldp` of the instance.
+    pub lldp: Option<Lldp>,
 }
 
 impl RoutingInstance {
@@ -94,6 +97,9 @@ fn parse_instance(line: &ConfigLine) -> RoutingInstance {
             .and_then(|protocols| child_block(protocols, "bgp"))
             .and_then(parse_srv6),
         l2vpn: child_block(line, "protocols").and_then(parse_l2vpn),
+        lldp: child_block(line, "protocols")
+            .and_then(|protocols| child_block(protocols, "lldp"))
+            .map(parse_lldp),
     }
 }
 
@@ -133,6 +139,38 @@ routing-instances {
     }
 }
 "#;
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_lldp_inside_an_instance() {
+        let instances = routing_instances(&juniper::parse_braces(
+            r#"
+routing-instances {
+    MGMT {
+        instance-type virtual-router;
+        protocols {
+            lldp {
+                advertisement-interval 20;
+                interface [ ge-0/0/4 ge-0/0/5 ];
+                traceoptions {
+                    flag all;
+                }
+            }
+        }
+    }
+    PLAIN {
+        instance-type virtual-router;
+    }
+}
+"#,
+        ));
+        let lldp = instances[0].lldp.as_ref().unwrap();
+        assert_eq!(lldp.advertisement_interval.as_deref(), Some("20"));
+        assert_eq!(lldp.interfaces.len(), 2);
+        assert_eq!(lldp.interfaces[1].name, "ge-0/0/5");
+        assert_eq!(lldp.traceoptions.as_ref().unwrap().flags[0].name, "all");
+        assert!(instances[1].lldp.is_none());
+    }
 
     #[test]
     fn vrf_target_in_both_directions() {
