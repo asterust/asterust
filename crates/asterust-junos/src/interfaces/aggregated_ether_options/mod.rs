@@ -25,10 +25,11 @@ pub use lacp::Lacp;
 pub use mc_ae::{McAe, McAeEvents};
 
 use super::ether_options::{parse_ethernet_switch_profile, source_address_filter, EthernetSwitchProfile};
+use super::targeted_options::{parse_targeted_options, TargetedOptions};
 use crate::{arg_of, child_block, has_leaf, toggle, value_after};
 use asterust::config::ConfigLine;
-use balancing::{parse_dlb, parse_link_protection_sub_groups, parse_rebalance_periodic};
-pub(in crate::interfaces) use balancing::{parse_link_protection, parse_load_balance};
+use balancing::{parse_dlb, parse_link_protection_sub_groups};
+pub(in crate::interfaces) use balancing::{parse_link_protection, parse_load_balance, parse_rebalance_periodic};
 use bfd_liveness_detection::parse_bfd_liveness_detection;
 pub(in crate::interfaces) use lacp::parse_lacp;
 use mc_ae::parse_mc_ae;
@@ -63,6 +64,8 @@ pub struct AggregatedEtherOptions {
     /// `Some(true)` for `fcoe-lag`, `Some(false)` for `no-fcoe-lag`.
     pub fcoe_lag: Option<bool>,
     pub logical_interface_chassis_redundancy: bool,
+    pub logical_interface_fpc_redundancy: bool,
+    pub targeted_options: Option<TargetedOptions>,
     pub ethernet_switch_profile: Option<EthernetSwitchProfile>,
     /// The MAC addresses of `source-address-filter`.
     pub source_address_filter: Vec<String>,
@@ -93,6 +96,8 @@ pub(super) fn parse_aggregated_ether_options(options: &ConfigLine) -> Aggregated
         dlb: child_block(options, "dlb").map(parse_dlb),
         fcoe_lag: toggle(options, "fcoe-lag"),
         logical_interface_chassis_redundancy: has_leaf(options, "logical-interface-chassis-redundancy"),
+        logical_interface_fpc_redundancy: has_leaf(options, "logical-interface-fpc-redundancy"),
+        targeted_options: child_block(options, "targeted-options").map(parse_targeted_options),
         ethernet_switch_profile: child_block(options, "ethernet-switch-profile").map(parse_ethernet_switch_profile),
         source_address_filter: source_address_filter(options),
     }
