@@ -5,9 +5,14 @@
 //!
 //! - [unit (interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/unit-edit-interfaces.html)
 //! - [encapsulation (Logical Interface)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/encapsulation-edit-interfaces-logical.html)
+//! - [pppoe-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pppoe-options-edit-interfaces.html)
+//! - [pppoe-underlying-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pppoe-underlying-options-edit-interfaces-pppoe.html)
+//! - [ppp-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ppp-options-edit-interfaces.html)
 //! - [vlan-id (VLAN ID to Be Bound to a Logical Interface)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-edit-interfaces.html)
 
 mod family;
+mod pppoe_options;
+mod pppoe_underlying_options;
 mod tunnel;
 mod vlan_map;
 mod vlan_tags;
@@ -16,14 +21,19 @@ pub use family::{
     AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, RpfCheck,
     TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
+pub use pppoe_options::PppoeOptions;
+pub use pppoe_underlying_options::{DuplicateProtection, PppoeUnderlyingOptions, ShortCycleProtection};
 pub use tunnel::UnitTunnel;
 pub use vlan_map::VlanMap;
 pub use vlan_tags::VlanTags;
 
 use super::esi::{parse_esi, Esi};
-use crate::{active_children, arg_of, args_of, has_leaf, named_children};
+use super::ppp_options::{parse_ppp_options, PppOptions};
+use crate::{active_children, arg_of, args_of, child_block, has_leaf, named_children};
 use asterust::config::ConfigLine;
 use family::parse_family;
+use pppoe_options::parse_pppoe_options;
+use pppoe_underlying_options::parse_pppoe_underlying_options;
 use tunnel::parse_tunnel;
 use vlan_map::parse_vlan_map;
 use vlan_tags::parse_vlan_tags;
@@ -43,6 +53,10 @@ pub struct InterfaceUnit {
     pub vlan_tags: Option<VlanTags>,
     pub tunnel: Option<UnitTunnel>,
     pub esi: Option<Esi>,
+    pub ppp_options: Option<PppOptions>,
+    /// The `pppoe-options` of a `pp0` unit.
+    pub pppoe_options: Option<PppoeOptions>,
+    pub pppoe_underlying_options: Option<PppoeUnderlyingOptions>,
     /// `proxy-macip-advertisement` on an IRB unit.
     pub proxy_macip_advertisement: bool,
     /// `enhanced-convergence` on an IRB unit.
@@ -109,6 +123,9 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
         vlan_tags: parse_vlan_tags(unit),
         tunnel: parse_tunnel(unit),
         esi: parse_esi(unit),
+        ppp_options: child_block(unit, "ppp-options").map(parse_ppp_options),
+        pppoe_options: child_block(unit, "pppoe-options").map(parse_pppoe_options),
+        pppoe_underlying_options: child_block(unit, "pppoe-underlying-options").map(parse_pppoe_underlying_options),
         proxy_macip_advertisement: has_leaf(unit, "proxy-macip-advertisement"),
         enhanced_convergence: has_leaf(unit, "enhanced-convergence"),
         virtual_gateway_v4_mac: arg_of(unit, "virtual-gateway-v4-mac").map(str::to_string),
@@ -175,6 +192,116 @@ interfaces {
     }
 }
 "#;
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn extracts_unit_ppp_and_pppoe_options() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    pp0 {
+        unit 0 {
+            pppoe-options {
+                access-concentrator AC1;
+                auto-reconnect 10;
+                client;
+                ignore-eol-tag;
+                service-name isp;
+                underlying-interface ge-0/0/0.0;
+                ppp-max-payload 1500;
+            }
+            ppp-options {
+                peer-ip-address-optional;
+                initiate-ncp ipv6;
+                chap {
+                    challenge-length minimum 8 maximum 16;
+                }
+            }
+        }
+        unit 1 {
+            pppoe-options {
+                server;
+            }
+        }
+    }
+    ge-0/0/1 {
+        unit 100 {
+            pppoe-underlying-options {
+                access-concentrator AC2;
+                dynamic-profile pppoe-prof;
+                direct-connect;
+                duplicate-protection {
+                    include {
+                        relay-session-id;
+                    }
+                }
+                max-sessions 500;
+                max-sessions-vsa-ignore;
+                service-name-table SNT;
+                short-cycle-protection lockout-time-min 1 lockout-time-max 60 filter [ aci ];
+            }
+        }
+        unit 200 {
+            family pppoe {
+                max-sessions 10;
+                duplicate-protection;
+                short-cycle-protection;
+            }
+        }
+        unit 300 {
+            description plain;
+        }
+    }
+}
+"#,
+        ));
+        let pp0 = &ifaces[0].units;
+        let pppoe = pp0[0].pppoe_options.as_ref().unwrap();
+        assert_eq!(pppoe.access_concentrator.as_deref(), Some("AC1"));
+        assert_eq!(pppoe.auto_reconnect.as_deref(), Some("10"));
+        assert_eq!(pppoe.role.as_deref(), Some("client"));
+        assert!(pppoe.ignore_eol_tag);
+        assert_eq!(pppoe.service_name.as_deref(), Some("isp"));
+        assert_eq!(pppoe.underlying_interface.as_deref(), Some("ge-0/0/0.0"));
+        assert_eq!(pppoe.ppp_max_payload.as_deref(), Some("1500"));
+        let ppp = pp0[0].ppp_options.as_ref().unwrap();
+        assert!(ppp.peer_ip_address_optional);
+        assert_eq!(ppp.initiate_ncp.as_deref(), Some("ipv6"));
+        assert_eq!(
+            ppp.chap.as_ref().unwrap().challenge_length_maximum.as_deref(),
+            Some("16")
+        );
+        assert_eq!(pp0[1].pppoe_options.as_ref().unwrap().role.as_deref(), Some("server"));
+        assert!(pp0[1].ppp_options.is_none());
+
+        let units = &ifaces[1].units;
+        let underlying = units[0].pppoe_underlying_options.as_ref().unwrap();
+        assert_eq!(underlying.access_concentrator.as_deref(), Some("AC2"));
+        assert_eq!(underlying.dynamic_profile.as_deref(), Some("pppoe-prof"));
+        assert!(underlying.direct_connect && underlying.max_sessions_vsa_ignore);
+        assert!(
+            underlying
+                .duplicate_protection
+                .as_ref()
+                .unwrap()
+                .include_relay_session_id
+        );
+        assert_eq!(underlying.max_sessions.as_deref(), Some("500"));
+        assert_eq!(underlying.service_name_table.as_deref(), Some("SNT"));
+        let cycle = underlying.short_cycle_protection.as_ref().unwrap();
+        assert_eq!(cycle.lockout_time_min.as_deref(), Some("1"));
+        assert_eq!(cycle.lockout_time_max.as_deref(), Some("60"));
+        assert_eq!(cycle.filter, ["aci"]);
+
+        let family = units[1].family_settings[0].pppoe.as_ref().unwrap();
+        assert_eq!(family.max_sessions.as_deref(), Some("10"));
+        assert!(!family.duplicate_protection.as_ref().unwrap().include_relay_session_id);
+        let bare = family.short_cycle_protection.as_ref().unwrap();
+        assert!(bare.lockout_time_min.is_none() && bare.filter.is_empty());
+
+        assert!(units[2].pppoe_underlying_options.is_none() && units[2].pppoe_options.is_none());
+        assert!(units[2].ppp_options.is_none());
+    }
 
     #[test]
     fn extracts_unit_vlan_id_forms_and_encapsulation() {

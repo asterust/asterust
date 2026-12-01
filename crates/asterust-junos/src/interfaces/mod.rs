@@ -89,9 +89,10 @@ pub use services_options::{ServicesOptions, ServicesSyslog, ServicesSyslogHost, 
 pub use targeted_options::TargetedOptions;
 pub use tca::Tca;
 pub use unit::{
-    AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit,
-    RpfCheck, TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VirtualGatewayEsi, VlanMap,
-    VlanTags, VrrpGroup, VrrpInheritFrom, VrrpTrack,
+    AddressArp, BandwidthThreshold, DuplicateProtection, EthernetSwitching, FamilyFilter, FamilyPolicer,
+    FamilySampling, InterfaceUnit, PppoeOptions, PppoeUnderlyingOptions, RpfCheck, ShortCycleProtection,
+    TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VirtualGatewayEsi, VlanMap, VlanTags,
+    VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
 
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, toggle, top_level};
