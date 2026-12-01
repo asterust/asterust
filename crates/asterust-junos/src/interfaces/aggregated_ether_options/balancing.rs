@@ -122,7 +122,7 @@ pub(super) fn parse_link_protection_sub_groups(options: &ConfigLine) -> Vec<Link
         .collect()
 }
 
-pub(super) fn parse_rebalance_periodic(periodic: &ConfigLine) -> RebalancePeriodic {
+pub(in crate::interfaces) fn parse_rebalance_periodic(periodic: &ConfigLine) -> RebalancePeriodic {
     // Written `rebalance-periodic time <hh:mm> [interval <hours>]` or as a block.
     let words: Vec<&str> = periodic
         .text

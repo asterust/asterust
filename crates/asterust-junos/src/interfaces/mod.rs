@@ -33,6 +33,7 @@ mod auto_configure;
 mod es_options;
 mod esi;
 mod ether_options;
+mod forwarding_class_accounting;
 mod hierarchical_scheduler;
 mod hold_time;
 mod interface_range;
@@ -46,9 +47,12 @@ mod multi_chassis_protection;
 mod multiservice_options;
 mod optics_options;
 mod otn_options;
+mod ppp_options;
+mod radius_options;
 mod redundancy_options;
 mod redundant_ether_options;
 mod services_options;
+mod targeted_options;
 mod tca;
 mod unit;
 
@@ -63,6 +67,7 @@ pub use esi::{Esi, EsiAutoDerive, EsiDfElectionType, EsiDfGranularity, EsiPrefer
 pub use ether_options::{
     EtherOptions, EthernetSwitchForwardingClass, EthernetSwitchPolicer, EthernetSwitchProfile, Ieee8023ad,
 };
+pub use forwarding_class_accounting::{EnhancedForwardingClassAccounting, ForwardingClassAccounting};
 pub use hierarchical_scheduler::{hierarchical_scheduler, HierarchicalScheduler};
 pub use hold_time::HoldTime;
 pub use interface_range::{interface_ranges, InterfaceRange, MemberRange};
@@ -76,9 +81,12 @@ pub use multi_chassis_protection::MultiChassisProtection;
 pub use multiservice_options::MultiserviceOptions;
 pub use optics_options::{OpticsApplication, OpticsLowLight, OpticsOptions};
 pub use otn_options::{OduDelayManagement, OtnOptions, OtnRate, OtnTrigger, PreemptiveFastReroute, SignalDegrade};
+pub use ppp_options::{PppChap, PppCompression, PppOptions, PppPap};
+pub use radius_options::{NasPortExtendedFormat, NasPortOptions, RadiusOptions};
 pub use redundancy_options::RedundancyOptions;
 pub use redundant_ether_options::RedundantEtherOptions;
 pub use services_options::{ServicesOptions, ServicesSyslog, ServicesSyslogHost, SessionLimit};
+pub use targeted_options::TargetedOptions;
 pub use tca::Tca;
 pub use unit::{
     AddressArp, BandwidthThreshold, EthernetSwitching, FamilyFilter, FamilyPolicer, FamilySampling, InterfaceUnit,
@@ -94,6 +102,7 @@ use auto_configure::parse_auto_configure;
 use es_options::parse_es_options;
 use esi::parse_esi;
 use ether_options::parse_ether_options;
+use forwarding_class_accounting::parse_forwarding_class_accounting;
 use hierarchical_scheduler::parse_hierarchical_scheduler;
 use hold_time::parse_hold_time;
 use keepalives::parse_keepalives;
@@ -104,9 +113,12 @@ use multi_chassis_protection::parse_multi_chassis_protection;
 use multiservice_options::parse_multiservice_options;
 use optics_options::parse_optics_options;
 use otn_options::parse_otn_options;
+use ppp_options::parse_ppp_options;
+use radius_options::parse_radius_options;
 use redundancy_options::parse_redundancy_options;
 use redundant_ether_options::parse_redundant_ether_options;
 use services_options::parse_services_options;
+use targeted_options::parse_targeted_options;
 use unit::parse_unit;
 
 /// A physical or loopback interface such as `ge-0/0/0` or `lo0`.
@@ -162,6 +174,10 @@ pub struct Interface {
     pub multi_chassis_protection: Option<MultiChassisProtection>,
     pub esi: Option<Esi>,
     pub aggregated_inline_services_options: Option<AggregatedInlineServicesOptions>,
+    pub forwarding_class_accounting: Option<ForwardingClassAccounting>,
+    pub ppp_options: Option<PppOptions>,
+    pub radius_options: Option<RadiusOptions>,
+    pub targeted_options: Option<TargetedOptions>,
     pub load_balancing_options: Option<LoadBalancingOptions>,
     pub multiservice_options: Option<MultiserviceOptions>,
     pub redundancy_options: Option<RedundancyOptions>,
@@ -239,6 +255,11 @@ fn parse_interface(line: &ConfigLine) -> Interface {
         es_options: child_block(line, "es-options").map(parse_es_options),
         multi_chassis_protection: parse_multi_chassis_protection(line),
         esi: parse_esi(line),
+        forwarding_class_accounting: child_block(line, "forwarding-class-accounting")
+            .map(parse_forwarding_class_accounting),
+        ppp_options: child_block(line, "ppp-options").map(parse_ppp_options),
+        radius_options: child_block(line, "radius-options").map(parse_radius_options),
+        targeted_options: child_block(line, "targeted-options").map(parse_targeted_options),
         aggregated_inline_services_options: child_block(line, "aggregated-inline-services-options")
             .map(parse_aggregated_inline_services_options),
         load_balancing_options: child_block(line, "load-balancing-options").map(parse_load_balancing_options),
