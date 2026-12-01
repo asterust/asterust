@@ -1,8 +1,8 @@
 //! `pim`
 //! `protocols { pim { ... } }`.
 //!
-//! This covers the router-wide options, the interfaces and the rendezvous point settings. The `mdt`, `mvpn` and
-//! `rpf-selection` statements are not extracted.
+//! This covers the router-wide options, the interfaces and the rendezvous point settings. The `mdt` and `mvpn`
+//! statements are not extracted.
 //!
 //! # See also
 //!
@@ -22,6 +22,7 @@
 //! - [propagation-delay](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/propagation-delay-edit-protocols-pim.html)
 //! - [reset-tracking-bit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/reset-tracking-bit-edit-protocols-pim.html)
 //! - [rib-group (Protocols PIM)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rib-group-edit-protocols-pim.html)
+//! - [rpf-selection](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/rpf-selection-edit-protocols-pim.html)
 //! - [spt-threshold](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/spt-threshold-edit-protocols-pim.html)
 //! - [traceoptions (Protocols PIM)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-protocols-pim.html)
 //! - [Examples: Configuring PIM Sparse Mode](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast/topics/topic-map/mcast-pim-sparse-mode.html)
@@ -30,6 +31,7 @@
 mod interface;
 mod limits;
 mod rp;
+mod rpf_selection;
 
 pub use interface::{PimBfd, PimDfElection, PimFamily, PimInterface, PimMultipleTriggeredJoins};
 pub use limits::{PimLimits, PimLimitsFamily};
@@ -37,6 +39,7 @@ pub use rp::{
     PimAnycast, PimAnycastRp, PimAutoRp, PimBidirectionalRp, PimBootstrapFamily, PimEmbeddedRp, PimLocalRp,
     PimLocalRpFamily, PimLocalRpOptions, PimRp, PimStaticRp,
 };
+pub use rpf_selection::{PimRpfSelection, PimRpfSelectionEntry, PimRpfSource};
 
 use super::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values, named_children, top_level};
@@ -44,6 +47,7 @@ use asterust::config::Config;
 use interface::{parse_families, parse_interface};
 use limits::parse_limits;
 use rp::parse_rp;
+use rpf_selection::parse_rpf_selection;
 
 /// `graceful-restart { ... }`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -83,6 +87,7 @@ pub struct Pim {
     pub reset_tracking_bit: bool,
     pub rib_group: Option<String>,
     pub rp: Option<PimRp>,
+    pub rpf_selection: Option<PimRpfSelection>,
     pub sglimit: Option<PimLimits>,
     /// The policies of `spt-threshold { infinity ...; }`.
     pub spt_threshold_infinity: Vec<String>,
@@ -136,6 +141,7 @@ pub fn pim(config: &Config) -> Option<Pim> {
         reset_tracking_bit: has_leaf(pim, "reset-tracking-bit"),
         rib_group: field("rib-group"),
         rp: child_block(pim, "rp").map(parse_rp),
+        rpf_selection: child_block(pim, "rpf-selection").map(parse_rpf_selection),
         sglimit: child_block(pim, "sglimit").map(parse_limits),
         spt_threshold_infinity: child_block(pim, "spt-threshold")
             .map(|block| args_of(block, "infinity").into_iter().flat_map(list_values).collect())
