@@ -5,6 +5,15 @@
 //!
 //! - [unit (interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/unit-edit-interfaces.html)
 //! - [encapsulation (Logical Interface)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/encapsulation-edit-interfaces-logical.html)
+//! - [alias](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/alias-edit-interfaces.html)
+//! - [bandwidth (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bandwidth-edit-interfaces.html)
+//! - [arp-resp](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interface-edit-arp-resp.html)
+//! - [peer-unit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/peer-unit-edit-interfaces-sv.html)
+//! - [disable-mlppp-inner-ppp-pfc](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/disable-mlppp-inner-ppp-pfc-edit-interfaces.html)
+//! - [host-prefix-only](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/host-prefix-only-edit-interfaces-unit.html)
+//! - [per-session-scheduler](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/per-session-scheduler-edit-interfaces.html)
+//! - [point-to-point](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/point-to-point-edit-interfaces.html)
+//! - [multipoint](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/multipoint-edit-interfaces.html)
 //! - [demux-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-options-edit-interfaces.html)
 //! - [demux (Interfaces)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/demux-edit-interfaces.html)
 //! - [advisory-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/advisory-options-edit-interfaces-unit.html)
@@ -14,6 +23,7 @@
 //! - [ppp-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ppp-options-edit-interfaces.html)
 //! - [vlan-id (VLAN ID to Be Bound to a Logical Interface)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-edit-interfaces.html)
 
+mod accept_source_mac;
 mod demux;
 mod demux_options;
 mod family;
@@ -23,6 +33,7 @@ mod tunnel;
 mod vlan_map;
 mod vlan_tags;
 
+pub use accept_source_mac::{AcceptedMac, PolicerOverhead};
 pub use demux::{
     Demux, DemuxAddressRanges, DemuxDynamicProfile, DemuxFamily, DemuxNetwork, DemuxRange, DemuxUsernameInclude,
 };
@@ -41,6 +52,7 @@ pub use vlan_tags::VlanTags;
 use super::esi::{parse_esi, Esi};
 use super::ppp_options::{parse_ppp_options, PppOptions};
 use crate::{active_children, arg_of, args_of, child_block, has_leaf, named_children};
+use accept_source_mac::{parse_accept_source_mac, parse_policer_overhead};
 use asterust::config::ConfigLine;
 use demux::parse_demux;
 use demux_options::{parse_advisory_options, parse_demux_options};
@@ -79,6 +91,19 @@ pub struct InterfaceUnit {
     pub advisory_options: Option<AdvisoryOptions>,
     /// `replicate` or `scale`.
     pub targeted_distribution: Option<String>,
+    pub accept_source_mac: Vec<AcceptedMac>,
+    pub policer_overhead: Option<PolicerOverhead>,
+    pub alias: Option<String>,
+    /// The bandwidth the unit advertises, e.g. `"10m"`.
+    pub bandwidth: Option<String>,
+    /// `restricted` or `unrestricted`, from `arp-resp`.
+    pub arp_resp: Option<String>,
+    pub peer_unit: Option<String>,
+    pub disable_mlppp_inner_ppp_pfc: bool,
+    pub host_prefix_only: bool,
+    pub per_session_scheduler: bool,
+    pub point_to_point: bool,
+    pub multipoint: bool,
     /// `proxy-macip-advertisement` on an IRB unit.
     pub proxy_macip_advertisement: bool,
     /// `enhanced-convergence` on an IRB unit.
@@ -157,6 +182,17 @@ pub(super) fn parse_unit(number: &str, unit: &ConfigLine) -> InterfaceUnit {
             .collect(),
         advisory_options: child_block(unit, "advisory-options").map(parse_advisory_options),
         targeted_distribution: arg_of(unit, "targeted-distribution").map(str::to_string),
+        accept_source_mac: parse_accept_source_mac(unit),
+        policer_overhead: child_block(unit, "policer-overhead").map(parse_policer_overhead),
+        alias: arg_of(unit, "alias").map(str::to_string),
+        bandwidth: arg_of(unit, "bandwidth").map(str::to_string),
+        arp_resp: arg_of(unit, "arp-resp").map(str::to_string),
+        peer_unit: arg_of(unit, "peer-unit").map(str::to_string),
+        disable_mlppp_inner_ppp_pfc: has_leaf(unit, "disable-mlppp-inner-ppp-pfc"),
+        host_prefix_only: has_leaf(unit, "host-prefix-only"),
+        per_session_scheduler: has_leaf(unit, "per-session-scheduler"),
+        point_to_point: has_leaf(unit, "point-to-point"),
+        multipoint: has_leaf(unit, "multipoint"),
         proxy_macip_advertisement: has_leaf(unit, "proxy-macip-advertisement"),
         enhanced_convergence: has_leaf(unit, "enhanced-convergence"),
         virtual_gateway_v4_mac: arg_of(unit, "virtual-gateway-v4-mac").map(str::to_string),
@@ -225,6 +261,42 @@ interfaces {
 "#;
 
     // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn extracts_unit_scalars_and_flags() {
+        let ifaces = interfaces(&juniper::parse_braces(
+            r#"
+interfaces {
+    ge-0/0/0 {
+        unit 0 {
+            alias core-link;
+            bandwidth 10m;
+            arp-resp restricted;
+            peer-unit 1;
+            disable-mlppp-inner-ppp-pfc;
+            host-prefix-only;
+            per-session-scheduler;
+            point-to-point;
+            multipoint;
+        }
+        unit 1 {
+            description plain;
+        }
+    }
+}
+"#,
+        ));
+        let units = &ifaces[0].units;
+        assert_eq!(units[0].alias.as_deref(), Some("core-link"));
+        assert_eq!(units[0].bandwidth.as_deref(), Some("10m"));
+        assert_eq!(units[0].arp_resp.as_deref(), Some("restricted"));
+        assert_eq!(units[0].peer_unit.as_deref(), Some("1"));
+        assert!(units[0].disable_mlppp_inner_ppp_pfc && units[0].host_prefix_only && units[0].per_session_scheduler);
+        assert!(units[0].point_to_point && units[0].multipoint);
+        assert!(units[1].alias.is_none() && units[1].bandwidth.is_none() && units[1].arp_resp.is_none());
+        assert!(units[1].peer_unit.is_none() && !units[1].host_prefix_only && !units[1].point_to_point);
+    }
+
     #[test]
     fn extracts_unit_ppp_and_pppoe_options() {
         let ifaces = interfaces(&juniper::parse_braces(
