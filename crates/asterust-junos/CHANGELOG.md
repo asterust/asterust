@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.9...asterust-junos-v0.5.10) - 2026-12-01
+
+### Added
+
+- *(junos)* complete system arp, ntp, license, ssh, netconf and syslog options
+
+### Other
+
+- Merge pull request #227 from asterust/feat/junos-system-ntp-ssh-syslog
+
 ## [0.5.9](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.8...asterust-junos-v0.5.9) - 2026-11-30
 
 ### Added
