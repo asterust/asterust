@@ -7,6 +7,7 @@
 
 pub mod bgp;
 pub mod connections;
+pub mod dcbx;
 pub mod evpn;
 mod group_membership;
 pub mod igmp;
@@ -36,6 +37,7 @@ pub use connections::{
     ConnectionInterfaceSwitch, ConnectionLspSwitch, ConnectionP2mpReceiveSwitch, ConnectionP2mpTransmitSwitch,
     ConnectionRemoteInterfaceSwitch, Connections,
 };
+pub use dcbx::{Dcbx, DcbxApplications, DcbxEnhancedTransmissionSelection, DcbxInterface};
 pub use evpn::{
     Evpn, EvpnAssistedReplication, EvpnDuplicateMacDetection, EvpnInterface, EvpnMacLimit, EvpnMacList,
     EvpnRemoteIpHostRoutes, EvpnVniOptions, EvpnVrfTarget,
@@ -102,6 +104,7 @@ use asterust::config::Config;
 pub struct Protocols {
     pub bgp: Option<Bgp>,
     pub connections: Option<Connections>,
+    pub dcbx: Option<Dcbx>,
     pub evpn: Option<Evpn>,
     pub igmp: Option<Igmp>,
     pub isis: Option<Isis>,
@@ -124,6 +127,7 @@ pub fn protocols(config: &Config) -> Protocols {
     Protocols {
         bgp: bgp::bgp(config),
         connections: connections::connections(config),
+        dcbx: dcbx::dcbx(config),
         evpn: evpn::evpn(config),
         igmp: igmp::igmp(config),
         isis: isis::isis(config),

@@ -5,6 +5,7 @@
 //!
 //! - [`[edit policy-options]` hierarchy](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/topic-map/hierarchy-edit-policy-options.html)
 
+mod application_map;
 mod as_list;
 mod as_path;
 mod as_path_group;
@@ -18,6 +19,7 @@ mod policy_statement;
 mod prefix_list;
 mod resolution_map;
 
+pub use application_map::{ApplicationMap, ApplicationMapEntry};
 pub use as_list::AsList;
 pub use as_path::AsPath;
 pub use as_path_group::AsPathGroup;
@@ -35,6 +37,7 @@ pub use prefix_list::PrefixList;
 pub use resolution_map::ResolutionMap;
 
 use crate::{active_children, named_children, top_level};
+use application_map::parse_application_maps;
 use as_list::parse_as_list;
 use as_path::parse_as_path;
 use as_path_group::parse_as_path_group;
@@ -54,6 +57,7 @@ use resolution_map::parse_resolution_map;
 #[non_exhaustive]
 pub struct PolicyOptions {
     pub policy_statements: Vec<PolicyStatement>,
+    pub application_maps: Vec<ApplicationMap>,
     pub communities: Vec<Community>,
     pub prefix_lists: Vec<PrefixList>,
     pub as_paths: Vec<AsPath>,
@@ -85,6 +89,7 @@ pub struct PolicyOptions {
 pub fn policy_options(config: &Config) -> Option<PolicyOptions> {
     let root = top_level(config, "policy-options")?;
     Some(PolicyOptions {
+        application_maps: parse_application_maps(root),
         policy_statements: named_children(root, "policy-statement")
             .map(|(name, line)| parse_policy(name, line))
             .collect(),

@@ -1,5 +1,6 @@
 //! Bundles one parsed Junos configuration with every supported view as a field.
 
+use crate::applications::{applications, Applications};
 use crate::class_of_service::{class_of_service, ClassOfService};
 use crate::firewall::{firewall, Firewall};
 use crate::forwarding_options::{forwarding_options, ForwardingOptions};
@@ -37,6 +38,7 @@ pub struct JunosDevice {
     pub policy_options: Option<PolicyOptions>,
     pub firewall: Option<Firewall>,
     pub forwarding_options: Option<ForwardingOptions>,
+    pub applications: Option<Applications>,
     pub services: Option<Services>,
     pub system: Option<System>,
 }
@@ -58,6 +60,7 @@ impl JunosDevice {
             policy_options: policy_options(&config),
             firewall: firewall(&config),
             forwarding_options: forwarding_options(&config),
+            applications: applications(&config),
             services: services(&config),
             system: system(&config),
             config,
