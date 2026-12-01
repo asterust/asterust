@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.12](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.11...asterust-junos-v0.5.12) - 2026-12-01
+
+### Added
+
+- *(junos)* read the DHCP client statements of a family
+- *(junos)* read unit-level demux and advisory options
+- *(junos)* read unit-level PPP and PPPoE options
+- *(junos)* read ppp-options, radius-options, forwarding-class-accounting and targeted-options
+- *(junos)* read services interface options
+- *(junos)* read interface-range, interface-set and the global interfaces blocks
+- *(junos)* read more interface-level statements
+- *(junos)* read more Ethernet and LAG interface options
+
+### Other
+
+- Merge pull request #230 from asterust/release-plz-2026-12-01T02-21-54Z
+
 ## [0.5.11](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.10...asterust-junos-v0.5.11) - 2026-12-01
 
 ### Added
