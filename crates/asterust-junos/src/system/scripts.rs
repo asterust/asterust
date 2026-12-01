@@ -21,6 +21,12 @@
 //! - [no-allow-url (Op Scripts)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-allow-url-edit-system-script-op.html)
 //! - [oid (SNMP Scripts)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/oid-edit-system-scripts-snmp-file.html)
 //! - [load-scripts-from-flash (Scripts)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/load-scripts-from-flash-edit-system-scripts.html)
+//! - [dampen](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dampen-edit-event-options-event-script.html)
+//! - [dampen-options](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dampen-options-edit-event-options-dampen.html)
+//! - [cpu-factor (Dampen Options)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/cpu-factor-edit-event-options-dampen-options.html)
+//! - [line-interval (Dampen Options)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/line-interval-edit-event-options-dampen-options.html)
+//! - [time-interval (Dampen Options)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/time-interval-edit-event-options-dampen-options.html)
+//! - [python-script-user (Event and SNMP Scripts)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/python-script-user-edit-event-options-event-script.html)
 //! - [translation](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/translation-edit-system.html)
 //! - [traceoptions (Commit, Op, and SNMP Scripts)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-system-scripts.html)
 //!
@@ -30,6 +36,16 @@
 use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{active_children, arg_of, child_block, has_leaf, named_children, split_keyword, unquote};
 use asterust::config::ConfigLine;
+
+/// The `dampen { dampen-options { ... } }` settings that slow scripts down when the CPU is busy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ScriptDampen {
+    pub cpu_factor: Option<String>,
+    pub line_interval: Option<String>,
+    /// Microseconds.
+    pub time_interval: Option<String>,
+}
 
 /// An `arguments <name>` entry of an op script file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +96,8 @@ pub struct ScriptFile {
     pub python_script_user: Option<String>,
     /// SNMP scripts only.
     pub oids: Vec<ScriptOid>,
+    /// Op scripts only.
+    pub dampen: Option<ScriptDampen>,
 }
 
 /// The `commit`, `op` or `snmp` block of `system scripts`. The options only some kinds have are unset
@@ -100,6 +118,8 @@ pub struct ScriptKind {
     pub allow_url_for_python: bool,
     /// Op scripts only.
     pub no_allow_url: bool,
+    /// Commit and op scripts only.
+    pub dampen: Option<ScriptDampen>,
 }
 
 /// The `system scripts` configuration.
@@ -140,6 +160,15 @@ pub(super) fn checksum(parent: &ConfigLine) -> (Option<String>, Option<String>) 
     }
 }
 
+fn parse_dampen(parent: &ConfigLine) -> Option<ScriptDampen> {
+    let options = child_block(child_block(parent, "dampen")?, "dampen-options")?;
+    Some(ScriptDampen {
+        cpu_factor: arg_of(options, "cpu-factor").map(str::to_string),
+        line_interval: arg_of(options, "line-interval").map(str::to_string),
+        time_interval: arg_of(options, "time-interval").map(str::to_string),
+    })
+}
+
 fn parse_script_file(name: &str, file: &ConfigLine) -> ScriptFile {
     let (checksum_algorithm, checksum) = checksum(file);
     ScriptFile {
@@ -172,6 +201,7 @@ fn parse_script_file(name: &str, file: &ConfigLine) -> ScriptFile {
                 priority: arg_of(oid, "priority").map(str::to_string),
             })
             .collect(),
+        dampen: parse_dampen(file),
     }
 }
 
@@ -187,6 +217,7 @@ fn parse_script_kind(kind: &ConfigLine) -> ScriptKind {
         direct_access: has_leaf(kind, "direct-access"),
         allow_url_for_python: has_leaf(kind, "allow-url-for-python"),
         no_allow_url: has_leaf(kind, "no-allow-url"),
+        dampen: parse_dampen(kind),
     }
 }
 
@@ -395,6 +426,45 @@ system {
         assert_eq!(file.oids[0].id, ".1.3.6.1.4.1.2636.13");
         assert_eq!(file.oids[0].priority.as_deref(), Some("100"));
         assert_eq!(file.oids[1].priority, None);
+    }
+
+    #[test]
+    fn extracts_script_dampening() {
+        let scripts = system(&juniper::parse_braces(
+            r#"
+system {
+    scripts {
+        commit {
+            dampen {
+                dampen-options {
+                    cpu-factor 70;
+                    line-interval 500;
+                    time-interval 100000;
+                }
+            }
+        }
+        op {
+            file slow.py {
+                dampen {
+                    dampen-options {
+                        cpu-factor 50;
+                    }
+                }
+            }
+        }
+    }
+}
+"#,
+        ))
+        .unwrap()
+        .scripts
+        .unwrap();
+        let commit = scripts.commit.unwrap().dampen.unwrap();
+        assert_eq!(commit.cpu_factor.as_deref(), Some("70"));
+        assert_eq!(commit.line_interval.as_deref(), Some("500"));
+        assert_eq!(commit.time_interval.as_deref(), Some("100000"));
+        let file = scripts.op.unwrap().files.remove(0);
+        assert_eq!(file.dampen.unwrap().cpu_factor.as_deref(), Some("50"));
     }
 
     #[test]

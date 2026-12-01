@@ -18,6 +18,10 @@
 //! - [pic-console-authentication](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pic-console-authentication-edit-system.html)
 //! - [boot-loader-authentication](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/boot-loader-authentication-edit-system.html)
 //! - [device-authentication](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/device-authentication-edit-system.html)
+//! - [allow-v4mapped-packets](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/allow-v4mapped-packets.html)
+//! - [arp-enhanced-scale](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/arp-enhanced-scale.html)
+//! - [no-redirects-ipv6 (IPv6 Traffic)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-redirects-ipv6.html)
+//! - [nd-maxucast-retry](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/nd-maxucast-retry.html)
 //! - [allow-6pe-traceroute](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/allow-6pe-traceroute-edit-system.html)
 //! - [allow-l3vpn-traceroute-src-select](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/allow-l3vpn-traceroute-src-select-edit-system.html)
 //! - [arp-system-cache-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/arp-system-cache-limit-edit-system.html)
@@ -125,29 +129,30 @@ pub use packet_forwarding_options::{
 pub use password_options::PasswordOptions;
 pub use pixel_tracing::PixelTracing;
 pub use ports::{Auxiliary, Console, Ports};
-pub use processes::{Process, SnoopingFile};
+pub use processes::{DhcpSessionLog, Process, SnoopingFile};
 pub use proxy::Proxy;
 pub use radius_options::RadiusOptions;
 pub use radius_server::RadiusServer;
 pub use resiliency::{Resiliency, ResiliencyFile, ResiliencyStore};
 pub use root_authentication::RootAuthentication;
 pub use schema::Schema;
-pub use scripts::{ScriptArgument, ScriptFile, ScriptKind, ScriptOid, Scripts};
+pub use scripts::{ScriptArgument, ScriptDampen, ScriptFile, ScriptKind, ScriptOid, Scripts};
 pub use services::{
     AaclStatisticsProfile, ConnectionLimits, DhcpLocalServer, DhcpLocalServerGroup, Dns, DnsCacheEntry, DnsDomain,
-    DnsProxy, DnsView, Dnssec, ExtensionService, FlowTapDtcp, FlowTapDtcpSsh, FpcLimit, FtpService, GrpcService,
-    GrpcSsl, HttpServer, HttpServerTls, InbandZtp, Jeb, JebTls, JetNotification, JtreeResourceType,
-    LocalPolicyDecisionFunction, Netconf, NetconfClientIdentity, NetconfDefaultClientIdentity, NetconfHelloMessage,
-    NetconfMonitoring, NetconfSsh, NetconfTls, NetconfYangModules, OutboundHttpsAddress, OutboundHttpsClient,
-    OutboundSshClient, OutboundSshServer, PicLimit, PortLimit, RedundancyInterface, ResourceMonitor, Rest, RestHttp,
-    RestHttps, Reverse, ServiceDeployment, ServiceDeploymentServer, Services, SshModuli, SshService,
-    StaticSubscriberGroup, StaticSubscriberProfile, StaticSubscribers, SubscriberLimit, SubscriberManagement,
-    SubscriberRedundancy, TelnetService, WebManagement, WebManagementHttp, WebManagementHttps,
-    WebManagementVirtualDomain, XnmClearText, XnmSsl,
+    DnsProxy, DnsView, Dnssec, DynamicDnsClient, ExtensionService, FlowTapDtcp, FlowTapDtcpSsh, FpcLimit, FtpService,
+    GrpcService, GrpcSsl, GrpcTunnel, GrpcTunnelServer, HttpServer, HttpServerTls, InbandZtp, Jeb, JebTls,
+    JetNotification, JtreeResourceType, LocalPolicyDecisionFunction, Netconf, NetconfClientIdentity,
+    NetconfDefaultClientIdentity, NetconfHelloMessage, NetconfMonitoring, NetconfSsh, NetconfTls, NetconfYangModules,
+    OutboundHttpsAddress, OutboundHttpsClient, OutboundSshClient, OutboundSshServer, PicLimit, PortLimit,
+    RedundancyInterface, ResourceMonitor, Rest, RestHttp, RestHttps, Reverse, ServiceDeployment,
+    ServiceDeploymentServer, Services, SshModuli, SshService, StaticSubscriberGroup, StaticSubscriberProfile,
+    StaticSubscribers, SubscriberLimit, SubscriberManagement, SubscriberRedundancy, TelnetService, WebManagement,
+    WebManagementHttp, WebManagementHttps, WebManagementVirtualDomain, Webapi, WebapiHttps, WebapiUser, XnmClearText,
+    XnmSsl,
 };
 pub use snapshot::{Snapshot, SnapshotRecovery};
 pub use static_host_mapping::StaticHostMapping;
-pub use syslog::{Syslog, SyslogArchive, SyslogHost, SyslogRule, SyslogStructuredData, SyslogTarget};
+pub use syslog::{GrpcReplay, Syslog, SyslogArchive, SyslogHost, SyslogRule, SyslogStructuredData, SyslogTarget};
 pub use tacplus_options::TacplusOptions;
 pub use tacplus_server::TacplusServer;
 pub use tracing::Tracing;
@@ -298,6 +303,13 @@ pub struct System {
     /// The passwords of `device-authentication`; empty unless the `secrets` feature is enabled.
     pub device_authentication_secrets: Vec<AuthenticationSecret>,
     pub allow_6pe_traceroute: bool,
+    /// `allow-v4mapped-packets`: process IPv4-mapped IPv6 packets.
+    pub allow_v4mapped_packets: bool,
+    pub arp_enhanced_scale: bool,
+    /// Junos OS Evolved only.
+    pub no_redirects_ipv6: bool,
+    /// Retries of unicast neighbor solicitation.
+    pub nd_maxucast_retry: Option<String>,
     pub allow_l3vpn_traceroute_src_select: bool,
     pub dual_phase_bootup: bool,
     pub extended_echo: bool,
@@ -418,6 +430,10 @@ pub fn system(config: &Config) -> Option<System> {
         device_authentication: password_methods(system, "device-authentication"),
         device_authentication_secrets: password_secrets(system, "device-authentication"),
         allow_6pe_traceroute: has_leaf(system, "allow-6pe-traceroute"),
+        allow_v4mapped_packets: has_leaf(system, "allow-v4mapped-packets"),
+        arp_enhanced_scale: has_leaf(system, "arp-enhanced-scale"),
+        no_redirects_ipv6: has_leaf(system, "no-redirects-ipv6"),
+        nd_maxucast_retry: arg_of(system, "nd-maxucast-retry").map(str::to_string),
         allow_l3vpn_traceroute_src_select: has_leaf(system, "allow-l3vpn-traceroute-src-select"),
         dual_phase_bootup: has_leaf(system, "dual-phase-bootup"),
         extended_echo: has_leaf(system, "extended-echo"),
@@ -686,6 +702,18 @@ system {
     fn reads_no_saved_core_context() {
         let system = system(&juniper::parse_braces("system {\n    no-saved-core-context;\n}\n")).unwrap();
         assert_eq!(system.saved_core_context, Some(false));
+    }
+
+    #[test]
+    fn extracts_the_v4mapped_enhanced_scale_and_nd_retry_statements() {
+        let system = system(&juniper::parse_braces(
+            "system {\n    allow-v4mapped-packets;\n    arp-enhanced-scale;\n    no-redirects-ipv6;\n    nd-maxucast-retry 5;\n}\n",
+        ))
+        .unwrap();
+        assert!(system.allow_v4mapped_packets);
+        assert!(system.arp_enhanced_scale);
+        assert!(system.no_redirects_ipv6);
+        assert_eq!(system.nd_maxucast_retry.as_deref(), Some("5"));
     }
 
     #[test]

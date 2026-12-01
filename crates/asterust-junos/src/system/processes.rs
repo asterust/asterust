@@ -15,10 +15,12 @@
 //! - [watchdog](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/watchdog-edit-system-processes.html)
 //! - [process-monitor](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/process-monitor-edit-system.html)
 //! - [resource-cleanup](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/resource-cleanup-edit-system.html)
+//! - [log (DHCP service)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dhcp-service-log-edit-systems.html)
+//! - [pic-services-logging](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/pic-services-logging-system-processes.html)
 //! - [smg-service](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/smg-service-edit-system-processes.html)
 
 use crate::protocols::traceoptions::{parse_named_traceoptions, parse_traceoptions, Traceoptions};
-use crate::{active_children, arg_of};
+use crate::{active_children, arg_of, child_block, has_leaf};
 use asterust::config::ConfigLine;
 
 /// A `dhcp-snooping-file` or `dhcpv6-snooping-file` of `dhcp-service`.
@@ -30,6 +32,21 @@ pub struct SnoopingFile {
     /// Seconds between writes of the database.
     pub write_interval: Option<String>,
     pub timeout: Option<String>,
+}
+
+/// The `log session` block of `dhcp-service`: which DHCP session events are logged.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DhcpSessionLog {
+    pub client: bool,
+    pub server: bool,
+    pub relay: bool,
+    pub all: bool,
+    pub dhcpv6_client: bool,
+    pub dhcpv6_server: bool,
+    pub dhcpv6_relay: bool,
+    pub dhcpv6_dynamic_server: bool,
+    pub dhcpv6_all: bool,
 }
 
 /// A process under `system processes`, e.g. `routing` or `dhcp-service`; `all-processes` appears
@@ -58,6 +75,8 @@ pub struct Process {
     pub ltv_syslog_interval: Option<String>,
     pub dhcp_snooping_file: Option<SnoopingFile>,
     pub dhcpv6_snooping_file: Option<SnoopingFile>,
+    /// `dhcp-service` `log session`.
+    pub dhcp_session_log: Option<DhcpSessionLog>,
 }
 
 /// `<keyword> <location>;`, or a block with `location`, `write-interval` and `timeout`.
@@ -70,6 +89,24 @@ fn snooping_file(process: &ConfigLine, keyword: &str) -> Option<SnoopingFile> {
             .map(|location| location.trim_matches('"').to_string()),
         write_interval: arg_of(statement, "write-interval").map(str::to_string),
         timeout: arg_of(statement, "timeout").map(str::to_string),
+    })
+}
+
+/// The `log { session { ... } }` block of `dhcp-service`.
+fn session_log(process: &ConfigLine) -> Option<DhcpSessionLog> {
+    let session = child_block(child_block(process, "log")?, "session")?;
+    let v6 = child_block(session, "dhcpv6");
+    let v6_flag = |name: &str| v6.is_some_and(|v6| has_leaf(v6, name));
+    Some(DhcpSessionLog {
+        client: has_leaf(session, "client"),
+        server: has_leaf(session, "server"),
+        relay: has_leaf(session, "relay"),
+        all: has_leaf(session, "all"),
+        dhcpv6_client: v6_flag("client"),
+        dhcpv6_server: v6_flag("server"),
+        dhcpv6_relay: v6_flag("relay"),
+        dhcpv6_dynamic_server: v6_flag("dynamic-server"),
+        dhcpv6_all: v6_flag("all"),
     })
 }
 
@@ -95,6 +132,7 @@ pub(super) fn parse_processes(processes: &ConfigLine) -> Vec<Process> {
                 ltv_syslog_interval: None,
                 dhcp_snooping_file: snooping_file(child, "dhcp-snooping-file"),
                 dhcpv6_snooping_file: snooping_file(child, "dhcpv6-snooping-file"),
+                dhcp_session_log: session_log(child),
             };
             while let Some(word) = words.next() {
                 match word {
@@ -274,6 +312,23 @@ system {
         );
         // The snooping file's `timeout` is not the process timeout.
         assert_eq!(dhcp.timeout, None);
+    }
+
+    #[test]
+    fn extracts_the_dhcp_session_log() {
+        let processes = system(&juniper::parse_braces(
+            "system {\n    processes {\n        dhcp-service {\n            log {\n                session {\n                    client;\n                    dhcpv6 {\n                        relay;\n                        dynamic-server;\n                    }\n                }\n            }\n        }\n        pic-services-logging disable;\n    }\n}\n",
+        ))
+        .unwrap()
+        .processes;
+        let log = processes[0].dhcp_session_log.as_ref().unwrap();
+        assert!(log.client);
+        assert!(!log.server);
+        assert!(log.dhcpv6_relay);
+        assert!(log.dhcpv6_dynamic_server);
+        assert!(!log.dhcpv6_client);
+        assert_eq!(processes[1].name, "pic-services-logging");
+        assert!(processes[1].dhcp_session_log.is_none());
     }
 
     #[test]

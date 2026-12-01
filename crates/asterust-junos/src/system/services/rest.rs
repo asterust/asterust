@@ -10,6 +10,7 @@
 //! - [enable-explorer (REST API)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/enable-explorer-edit-system-services-rest.html)
 //! - [cipher-list (REST API)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/cipher-list-edit-system-services-rest-https.html)
 //! - [mutual-authentication (REST API)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mutual-authentication-edit-system-services-rest-https.html)
+//! - [ca-chain (REST API)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/ca-chain.html)
 //! - [server-certificate (REST API)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/server-certificate-edit-system-services-rest-https.html)
 
 use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
@@ -32,6 +33,7 @@ pub struct RestHttps {
     pub cipher_list: Vec<String>,
     /// From `mutual-authentication { certificate-authority }`.
     pub certificate_authority: Option<String>,
+    pub ca_chain: Option<String>,
     pub port: Option<String>,
     pub server_certificate: Option<String>,
 }
@@ -71,6 +73,7 @@ pub(super) fn parse_rest(rest: &ConfigLine) -> Rest {
             certificate_authority: child_block(https, "mutual-authentication")
                 .and_then(|m| arg_of(m, "certificate-authority"))
                 .map(str::to_string),
+            ca_chain: arg_of(https, "ca-chain").map(str::to_string),
             port: arg_of(https, "port").map(str::to_string),
             server_certificate: arg_of(https, "server-certificate").map(str::to_string),
         }),
@@ -109,6 +112,7 @@ system {
                 }
                 port 3443;
                 server-certificate rest-cert;
+                ca-chain chain-profile;
             }
             routing-instance mgmt_junos;
             traceoptions {
@@ -136,6 +140,7 @@ system {
         assert_eq!(https.certificate_authority.as_deref(), Some("ca-profile"));
         assert_eq!(https.port.as_deref(), Some("3443"));
         assert_eq!(https.server_certificate.as_deref(), Some("rest-cert"));
+        assert_eq!(https.ca_chain.as_deref(), Some("chain-profile"));
         assert_eq!(rest.routing_instance.as_deref(), Some("mgmt_junos"));
         assert_eq!(rest.traceoptions.unwrap().flags[0].name, "all");
     }
