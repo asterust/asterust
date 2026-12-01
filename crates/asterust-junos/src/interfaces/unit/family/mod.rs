@@ -9,6 +9,7 @@
 //! - [vlan-id-list (Interface in Bridge Domain)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vlan-id-list-edit-interfaces.html)
 
 mod address;
+mod dhcp;
 mod ethernet_switching;
 mod filter;
 mod policer;
@@ -18,6 +19,7 @@ mod sampling;
 pub use address::{
     AddressArp, BandwidthThreshold, TrackedInterface, TrackedRoute, UnitAddress, VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
+pub use dhcp::{DhcpClient, DhcpClientIdentifier, Dhcpv6Client, PrefixDelegating, RouterAdvertisementInterface};
 pub use ethernet_switching::EthernetSwitching;
 pub use filter::FamilyFilter;
 pub use policer::FamilyPolicer;
@@ -26,9 +28,10 @@ pub use sampling::FamilySampling;
 
 use super::demux_options::demux_prefixes;
 use super::pppoe_underlying_options::{parse_pppoe_underlying_options, PppoeUnderlyingOptions};
-use crate::{arg_of, args_of, list_values};
+use crate::{arg_of, args_of, child_block, list_values};
 use address::parse_addresses;
 use asterust::config::ConfigLine;
+use dhcp::{parse_dhcp_client, parse_dhcpv6_client};
 use ethernet_switching::parse_ethernet_switching;
 use filter::parse_filter;
 use policer::parse_policer;
@@ -67,6 +70,10 @@ pub struct UnitFamily {
     pub demux_source: Vec<String>,
     /// The prefixes of `demux-destination`.
     pub demux_destination: Vec<String>,
+    /// The `dhcp` block of `family inet`.
+    pub dhcp: Option<DhcpClient>,
+    pub dhcp_client: Option<DhcpClient>,
+    pub dhcpv6_client: Option<Dhcpv6Client>,
 }
 
 pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
@@ -91,6 +98,9 @@ pub(super) fn parse_family(name: &str, family: &ConfigLine) -> UnitFamily {
         pppoe: (name == "pppoe").then(|| parse_pppoe_underlying_options(family)),
         demux_source: demux_prefixes(family, "demux-source"),
         demux_destination: demux_prefixes(family, "demux-destination"),
+        dhcp: child_block(family, "dhcp").map(parse_dhcp_client),
+        dhcp_client: child_block(family, "dhcp-client").map(parse_dhcp_client),
+        dhcpv6_client: child_block(family, "dhcpv6-client").map(parse_dhcpv6_client),
     }
 }
 
