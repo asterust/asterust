@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.8...asterust-junos-v0.5.9) - 2026-11-30
+
+### Added
+
+- *(junos)* read system ddos-protection, access-line, packet-forwarding-options and fib-streaming
+- *(junos)* read system configuration database, monitoring and snapshot options
+- *(junos)* read more system services
+- *(junos)* read system processes, scripts, extensions and commit options
+- *(junos)* read system arp, icmp, tracing, proxy and authentication options
+
 ## [0.5.8](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.7...asterust-junos-v0.5.8) - 2026-11-30
 
 ### Added
