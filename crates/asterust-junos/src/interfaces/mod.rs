@@ -89,8 +89,9 @@ pub use services_options::{ServicesOptions, ServicesSyslog, ServicesSyslogHost, 
 pub use targeted_options::TargetedOptions;
 pub use tca::Tca;
 pub use unit::{
-    AddressArp, BandwidthThreshold, DuplicateProtection, EthernetSwitching, FamilyFilter, FamilyPolicer,
-    FamilySampling, InterfaceUnit, PppoeOptions, PppoeUnderlyingOptions, RpfCheck, ShortCycleProtection,
+    AddressArp, AdvisoryOptions, BandwidthThreshold, Demux, DemuxAddressRanges, DemuxDynamicProfile, DemuxFamily,
+    DemuxNetwork, DemuxOptions, DemuxRange, DemuxUsernameInclude, DuplicateProtection, EthernetSwitching, FamilyFilter,
+    FamilyPolicer, FamilySampling, InterfaceUnit, PppoeOptions, PppoeUnderlyingOptions, RpfCheck, ShortCycleProtection,
     TrackedInterface, TrackedRoute, UnitAddress, UnitFamily, UnitTunnel, VirtualGatewayEsi, VlanMap, VlanTags,
     VrrpGroup, VrrpInheritFrom, VrrpTrack,
 };
