@@ -3,7 +3,7 @@
 //!
 //! The VLANs of a switch: ID, members, Layer 3 interface, private VLAN settings and the filters and MAC aging of the
 //! VLAN. The `dot1q-tunneling`, `switch-options`, `vxlan` and other sub-hierarchies are not extracted so
-//! far, and `forwarding-options` only has `fip-security`, `filter` and `flood`.
+//! far, and `forwarding-options` only has `dhcp-security`, `fip-security`, `filter` and `flood`.
 //!
 //! # See also
 //!
@@ -26,10 +26,15 @@
 //! - [no-arp-suppression](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-arp-suppression-edit-bridge-domains.html)
 //! - [Example: Configuring PVLANs with Secondary VLAN Trunk Ports and Promiscuous Access Ports on a QFX Series Switch](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast-l2/topics/example/private-secondary-vlans-qfx-series.html), for the example behind the test
 
+mod dhcp_security;
 mod forwarding_options;
 mod interface;
 mod pvlan;
 
+pub use dhcp_security::{
+    VlanDhcpSecurity, VlanDhcpSecurityGroup, VlanDhcpSecurityInterface, VlanDhcpSecurityOverrides, VlanDhcpv6Options,
+    VlanDhcpv6RelayOption, VlanOption82, VlanOption82CircuitId, VlanOption82RemoteId, VlanStaticBinding,
+};
 pub use forwarding_options::{VlanFipInterface, VlanFipSecurity, VlanForwardingOptions};
 pub use interface::VlanInterface;
 pub use pvlan::{VlanPrivateVlan, VlanPvlan};
