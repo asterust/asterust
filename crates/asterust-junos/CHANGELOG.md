@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.16](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.15...asterust-junos-v0.5.16) - 2026-12-03
+
+### Added
+
+- *(junos)* read the forwarding-options of vlans with fip-security, filter and flood
+- *(junos)* read the core statements of vlans
+
+### Other
+
+- Merge pull request #265 from asterust/feat/junos-vlans
+
 ## [0.5.15](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.14...asterust-junos-v0.5.15) - 2026-12-01
 
 ### Added
