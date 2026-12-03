@@ -2,8 +2,8 @@
 //! `vlans { <name> { ... } }`.
 //!
 //! The VLANs of a switch: ID, members, Layer 3 interface, private VLAN settings and the filters and MAC aging of the
-//! VLAN. The `dot1q-tunneling`, `forwarding-options`, `switch-options`, `vxlan` and other sub-hierarchies are not
-//! extracted so far.
+//! VLAN. The `dot1q-tunneling`, `switch-options`, `vxlan` and other sub-hierarchies are not extracted so
+//! far, and `forwarding-options` only has `fip-security`, `filter` and `flood`.
 //!
 //! # See also
 //!
@@ -26,17 +26,18 @@
 //! - [no-arp-suppression](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-arp-suppression-edit-bridge-domains.html)
 //! - [Example: Configuring PVLANs with Secondary VLAN Trunk Ports and Promiscuous Access Ports on a QFX Series Switch](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast-l2/topics/example/private-secondary-vlans-qfx-series.html), for the example behind the test
 
+mod forwarding_options;
 mod interface;
 mod pvlan;
 
+pub use forwarding_options::{VlanFipInterface, VlanFipSecurity, VlanForwardingOptions};
 pub use interface::VlanInterface;
 pub use pvlan::{VlanPrivateVlan, VlanPvlan};
 
 use crate::interfaces::{parse_vlan_tags, VlanTags};
-use crate::{
-    active_children, arg_of, args_of, has_leaf, list_values, split_name, statement_words, top_level, value_after,
-};
+use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, top_level};
 use asterust::config::{Config, ConfigLine};
+use forwarding_options::{filter_of, flood_input_of, parse_forwarding_options};
 use interface::collect_interfaces;
 use pvlan::{parse_private_vlan, parse_pvlan};
 
@@ -78,19 +79,13 @@ pub struct Vlan {
     pub filter_output: Option<String>,
     pub service_id: Option<String>,
     pub no_arp_suppression: bool,
+    pub forwarding_options: Option<VlanForwardingOptions>,
 }
 
 /// Reads one VLAN from the block called `name`; also used for the VLANs of a routing instance.
 pub(crate) fn parse_vlan(name: &str, vlan: &ConfigLine) -> Vlan {
     let field = |keyword: &str| arg_of(vlan, keyword).map(str::to_string);
     let vlan_id_block = active_children(vlan).find(|c| c.arg("vlan-id").is_some());
-    let filter = |direction: &str| {
-        args_of(vlan, "filter")
-            .into_iter()
-            .map(split_name)
-            .find(|(kind, _)| *kind == direction)
-            .map(|(_, filter)| filter.to_string())
-    };
     let mut interfaces = Vec::new();
     collect_interfaces(vlan, &mut interfaces);
     if let Some(block) = vlan_id_block {
@@ -120,9 +115,10 @@ pub(crate) fn parse_vlan(name: &str, vlan: &ConfigLine) -> Vlan {
         }),
         vlan_prune: has_leaf(vlan, "vlan-prune"),
         mac_table_aging_time: field("mac-table-aging-time"),
-        flood_input: statement_words(vlan, "flood").and_then(|words| value_after(&words, "input")),
-        filter_input: filter("input"),
-        filter_output: filter("output"),
+        flood_input: flood_input_of(vlan),
+        filter_input: filter_of(vlan, "input"),
+        filter_output: filter_of(vlan, "output"),
+        forwarding_options: child_block(vlan, "forwarding-options").map(parse_forwarding_options),
         service_id: field("service-id"),
         no_arp_suppression: has_leaf(vlan, "no-arp-suppression"),
     }
