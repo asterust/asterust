@@ -1,7 +1,7 @@
 //! `forwarding-options`
 //! `vlans { <name> { forwarding-options { ... } } }`.
 //!
-//! `fip-security`, `filter` and `flood` are read. `dhcp-security` and the other statements are not extracted so far.
+//! `dhcp-security`, `fip-security`, `filter` and `flood` are read; the other statements are not extracted so far.
 //!
 //! # See also
 //!
@@ -19,6 +19,7 @@
 //! - [Example: Configuring VN2VN_Port FIP Snooping (FCoE Hosts Directly Connected to the Same FCoE Transit Switch)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/storage/topics/example/fibre-channel-vn2vn-port-snooping-direct-connect-same-transit-switch-els.html), for the example behind the test
 //! - [Enabling VN2VN_Port FIP Snooping and Configuring the Beacon Period on an FCoE Transit Switch](https://networkingdocs.hpe.com/documentation/us/en/software/junos/storage/topics/task/fibre-channel-vn2vn-port-snooping-and-beacon-period-cli.html), for the ELS statement
 
+use super::dhcp_security::{parse_dhcp_security, VlanDhcpSecurity};
 use crate::{arg_of, args_of, child_block, has_leaf, named_children, split_name, statement_words, value_after};
 use asterust::config::ConfigLine;
 
@@ -52,6 +53,7 @@ pub struct VlanFipSecurity {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct VlanForwardingOptions {
+    pub dhcp_security: Option<VlanDhcpSecurity>,
     pub fip_security: Option<VlanFipSecurity>,
     /// The filter of `flood { input <filter>; }`.
     pub flood_input: Option<String>,
@@ -102,6 +104,7 @@ fn parse_fip_security(fip: &ConfigLine) -> VlanFipSecurity {
 
 pub(super) fn parse_forwarding_options(options: &ConfigLine) -> VlanForwardingOptions {
     VlanForwardingOptions {
+        dhcp_security: child_block(options, "dhcp-security").map(parse_dhcp_security),
         fip_security: child_block(options, "fip-security").map(parse_fip_security),
         flood_input: flood_input_of(options),
         filter_input: filter_of(options, "input"),
