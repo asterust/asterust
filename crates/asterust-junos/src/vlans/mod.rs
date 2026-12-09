@@ -2,7 +2,7 @@
 //! `vlans { <name> { ... } }`.
 //!
 //! The VLANs of a switch: ID, members, Layer 3 interface, private VLAN settings and the filters and MAC aging of the
-//! VLAN. The `dot1q-tunneling`, `switch-options`, `vxlan` and other sub-hierarchies are not extracted so
+//! VLAN. The `dot1q-tunneling`, `switch-options` and other sub-hierarchies are not extracted so
 //! far, and `forwarding-options` only has `dhcp-security`, `fip-security`, `filter` and `flood`.
 //!
 //! # See also
@@ -30,6 +30,7 @@ mod dhcp_security;
 mod forwarding_options;
 mod interface;
 mod pvlan;
+mod vxlan;
 
 pub use dhcp_security::{
     VlanDhcpSecurity, VlanDhcpSecurityGroup, VlanDhcpSecurityInterface, VlanDhcpSecurityOverrides, VlanDhcpv6Options,
@@ -38,6 +39,7 @@ pub use dhcp_security::{
 pub use forwarding_options::{VlanFipInterface, VlanFipSecurity, VlanForwardingOptions};
 pub use interface::VlanInterface;
 pub use pvlan::{VlanPrivateVlan, VlanPvlan};
+pub use vxlan::VlanVxlan;
 
 use crate::interfaces::{parse_vlan_tags, VlanTags};
 use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, top_level};
@@ -45,6 +47,7 @@ use asterust::config::{Config, ConfigLine};
 use forwarding_options::{filter_of, flood_input_of, parse_forwarding_options};
 use interface::collect_interfaces;
 use pvlan::{parse_private_vlan, parse_pvlan};
+use vxlan::parse_vxlan;
 
 /// A `vlans <name>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,6 +88,7 @@ pub struct Vlan {
     pub service_id: Option<String>,
     pub no_arp_suppression: bool,
     pub forwarding_options: Option<VlanForwardingOptions>,
+    pub vxlan: Option<VlanVxlan>,
 }
 
 /// Reads one VLAN from the block called `name`; also used for the VLANs of a routing instance.
@@ -124,6 +128,7 @@ pub(crate) fn parse_vlan(name: &str, vlan: &ConfigLine) -> Vlan {
         filter_input: filter_of(vlan, "input"),
         filter_output: filter_of(vlan, "output"),
         forwarding_options: child_block(vlan, "forwarding-options").map(parse_forwarding_options),
+        vxlan: child_block(vlan, "vxlan").map(parse_vxlan),
         service_id: field("service-id"),
         no_arp_suppression: has_leaf(vlan, "no-arp-suppression"),
     }
