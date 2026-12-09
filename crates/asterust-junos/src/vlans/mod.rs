@@ -151,8 +151,13 @@ pub fn vlans(config: &Config) -> Vec<Vlan> {
     let Some(root) = top_level(config, "vlans") else {
         return Vec::new();
     };
+    parse_vlans(root)
+}
+
+/// The VLANs of a `vlans` block, which is also where a routing instance keeps its own.
+pub(crate) fn parse_vlans(block: &ConfigLine) -> Vec<Vlan> {
     // VLAN names have no spaces; this skips `apply-groups` and similar statements.
-    active_children(root)
+    active_children(block)
         .filter(|c| !c.text.contains(' '))
         .map(|vlan| parse_vlan(&vlan.text, vlan))
         .collect()
