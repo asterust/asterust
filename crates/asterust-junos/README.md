@@ -34,6 +34,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `services::rpm` | `services rpm` |
 | `services::rpm::twamp` | `services rpm twamp` |
 | `services::monitoring::twamp` | `services monitoring twamp` (Junos OS Evolved) |
+| `switch_options` | `switch-options` |
 | `system` | `system` |
 | `vlans` | `vlans` |
 

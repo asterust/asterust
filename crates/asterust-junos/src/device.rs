@@ -10,6 +10,7 @@ use crate::protocols::{protocols, Protocols};
 use crate::routing_instances::{routing_instances, RoutingInstance};
 use crate::routing_options::{routing_options, RoutingOptions};
 use crate::services::{services, Services};
+use crate::switch_options::{switch_options, SwitchOptions};
 use crate::system::{system, System};
 use crate::vlans::{vlans, Vlan};
 use asterust::config::{juniper, Config};
@@ -41,6 +42,7 @@ pub struct JunosDevice {
     pub forwarding_options: Option<ForwardingOptions>,
     pub applications: Option<Applications>,
     pub services: Option<Services>,
+    pub switch_options: Option<SwitchOptions>,
     pub system: Option<System>,
     pub vlans: Vec<Vlan>,
 }
@@ -64,6 +66,7 @@ impl JunosDevice {
             forwarding_options: forwarding_options(&config),
             applications: applications(&config),
             services: services(&config),
+            switch_options: switch_options(&config),
             system: system(&config),
             vlans: vlans(&config),
             config,
