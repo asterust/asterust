@@ -14,6 +14,7 @@ use crate::protocols::bgp::{parse_srv6, BgpSrv6};
 use crate::protocols::l2vpn::{parse_l2vpn, L2vpn};
 use crate::protocols::lldp::{parse_lldp, Lldp};
 use crate::protocols::pim::{parse_pim, Pim};
+use crate::vlans::{parse_vlans, Vlan};
 use crate::{active_children, arg_of, args_of, child_block, list_values, top_level};
 use asterust::config::{Config, ConfigLine};
 
@@ -42,6 +43,8 @@ pub struct RoutingInstance {
     pub lldp: Option<Lldp>,
     /// `protocols pim` of the instance, including its `mdt` and `mvpn`.
     pub pim: Option<Pim>,
+    /// The `vlans` of an instance of type `virtual-switch`.
+    pub vlans: Vec<Vlan>,
 }
 
 impl RoutingInstance {
@@ -106,6 +109,7 @@ fn parse_instance(line: &ConfigLine) -> RoutingInstance {
         pim: child_block(line, "protocols")
             .and_then(|protocols| child_block(protocols, "pim"))
             .map(parse_pim),
+        vlans: child_block(line, "vlans").map(parse_vlans).unwrap_or_default(),
     }
 }
 
@@ -145,6 +149,55 @@ routing-instances {
     }
 }
 "#;
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_vlans_of_a_virtual_switch() {
+        let instances = routing_instances(&juniper::parse_braces(
+            r#"
+routing-instances {
+    vs1 {
+        instance-type virtual-switch;
+        vlans {
+            v100 {
+                vlan-id 100;
+                interface ge-0/0/1.0;
+                vxlan {
+                    vni 5100;
+                    ingress-node-replication;
+                    static-remote-vtep-list [ 10.1.1.1 10.1.1.2 ];
+                }
+            }
+            v200 {
+                vlan-id 200;
+                vxlan {
+                    vni 5200;
+                    translation-vni 6200;
+                }
+            }
+        }
+    }
+    plain {
+        instance-type virtual-router;
+    }
+}
+"#,
+        ));
+        let vlans = &instances[0].vlans;
+        assert_eq!(vlans.len(), 2);
+        assert_eq!(vlans[0].name, "v100");
+        assert_eq!(vlans[0].vlan_id.as_deref(), Some("100"));
+        assert_eq!(vlans[0].interfaces[0].name, "ge-0/0/1.0");
+        let vxlan = vlans[0].vxlan.as_ref().unwrap();
+        assert_eq!(vxlan.vni.as_deref(), Some("5100"));
+        assert!(vxlan.ingress_node_replication);
+        assert_eq!(vxlan.static_remote_vtep_list, ["10.1.1.1", "10.1.1.2"]);
+        assert_eq!(
+            vlans[1].vxlan.as_ref().unwrap().translation_vni.as_deref(),
+            Some("6200")
+        );
+        assert!(instances[1].vlans.is_empty());
+    }
 
     // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
     #[test]
