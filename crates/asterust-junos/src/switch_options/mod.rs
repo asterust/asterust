@@ -1,5 +1,5 @@
 //! `switch-options`
-//! `switch-options { ... }`, also inside a routing instance.
+//! `switch-options { ... }`, also inside a routing instance and, as `vlans { <name> { switch-options { ... } } }`, in a VLAN.
 //!
 //! The VXLAN tunnel source, the static remote VTEPs, the route distinguisher and targets of a virtual switch, and the
 //! MAC table limits. The `authentication-whitelist`, `interface-shutdown-action`, `mac-notification`,
@@ -22,16 +22,22 @@
 //! - [no-mac-learning](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-mac-learning-edit-bridge-domains-edit-switch-options.html)
 //! - [mac-table-size](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-table-size-edit-bridge-domains-edit-switch-options.html)
 //! - [interface-mac-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interface-mac-limit-edit-bridge-domains-edit-switch-options.html)
+//! - [switch-options (VLANs)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bridge-domains-edit-bridge-options.html)
+//! - [mac-ip-table-size](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-ip-table-size-edit-routing-instances.html)
+//! - [interface-mac-ip-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interface-mac-ip-limit-edit-routing-instances.html)
+//! - [mac-move-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-move-limit-port-security.html)
+//! - [no-mac-aging](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-mac-aging-edit-vlans-switch-options.html)
+//! - [no-mac-ip-snooping](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-mac-ip-snooping-edit-vlans-switch-options.html)
 //! - [packet-action](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/packet-action-edit-bridge-domains-edit-protocols-l2-learning-edit-switch-options.html)
 //! - [static-remote-vtep-list](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/static-remote-vtep-list-edit-vlans-bridge-domains-vxlan.html), for the sample behind the test
 
 mod interface;
 
-pub use interface::SwitchOptionsInterface;
+pub use interface::{SwitchOptionsInterface, SwitchOptionsStaticMac, SwitchOptionsStaticMacIp};
 
 use crate::{
-    arg_of, args_of, child_block, has_leaf, list_values, named_children, split_name, statement_words, top_level,
-    value_after,
+    active_children, arg_of, args_of, child_block, has_leaf, list_values, named_children, split_name, statement_words,
+    top_level, value_after,
 };
 use asterust::config::{Config, ConfigLine};
 use interface::parse_interfaces;
@@ -43,6 +49,24 @@ pub struct SwitchOptionsMacLimit {
     pub limit: Option<String>,
     /// `drop`.
     pub packet_action: Option<String>,
+}
+
+/// An `action-priority` of `mac-move-limit`: the lowest value is the interface acted on first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SwitchOptionsActionPriority {
+    pub interface: String,
+    pub priority: String,
+}
+
+/// The `mac-move-limit` of a VLAN: the moves of one MAC address per second.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SwitchOptionsMacMoveLimit {
+    pub limit: Option<String>,
+    /// e.g. `drop`, `drop-and-log`, `log`, `none`, `shutdown` or `vlan-member-shutdown`.
+    pub packet_action: Option<String>,
+    pub action_priorities: Vec<SwitchOptionsActionPriority>,
 }
 
 /// The `fabric-esi <esi>` statement.
@@ -79,6 +103,13 @@ pub struct SwitchOptions {
     pub mac_table_size: Option<SwitchOptionsMacLimit>,
     pub interface_mac_limit: Option<SwitchOptionsMacLimit>,
     pub interfaces: Vec<SwitchOptionsInterface>,
+    /// The maximum number of MAC-IP bindings.
+    pub mac_ip_table_size: Option<String>,
+    /// The maximum number of MAC-IP bindings per interface.
+    pub interface_mac_ip_limit: Option<String>,
+    pub mac_move_limit: Option<SwitchOptionsMacMoveLimit>,
+    pub no_mac_aging: bool,
+    pub no_mac_ip_snooping: bool,
 }
 
 /// `<keyword> <limit>;`, optionally with a block holding `packet-action <action>;`.
@@ -88,6 +119,60 @@ pub(crate) fn mac_limit(parent: &ConfigLine, keyword: &str) -> Option<SwitchOpti
         limit: words.first().filter(|w| **w != "packet-action").map(|w| w.to_string()),
         packet_action: value_after(&words, "packet-action"),
     })
+}
+
+fn collect_words<'a>(line: &'a ConfigLine, skip_keyword: bool, words: &mut Vec<&'a str>) {
+    words.extend(line.text.split_whitespace().skip(usize::from(skip_keyword)));
+    for child in active_children(line) {
+        collect_words(child, false, words);
+    }
+}
+
+/// `mac-move-limit <limit> packet-action <action>;` and `mac-move-limit interface <name> action-priority <n>;`, written
+/// as lines or as a block.
+fn parse_mac_move_limit(options: &ConfigLine) -> Option<SwitchOptionsMacMoveLimit> {
+    let mut words = Vec::new();
+    let mut found = false;
+    for statement in
+        active_children(options).filter(|c| c.text == "mac-move-limit" || c.arg("mac-move-limit").is_some())
+    {
+        found = true;
+        collect_words(statement, true, &mut words);
+    }
+    if !found {
+        return None;
+    }
+    let mut result = SwitchOptionsMacMoveLimit::default();
+    let mut interface = None;
+    let mut position = 0;
+    while position < words.len() {
+        match (words[position], words.get(position + 1)) {
+            ("packet-action", Some(action)) => {
+                result.packet_action = Some(action.to_string());
+                position += 2;
+            }
+            ("interface", Some(name)) => {
+                interface = Some(name.to_string());
+                position += 2;
+            }
+            ("action-priority", Some(priority)) => {
+                if let Some(interface) = &interface {
+                    result.action_priorities.push(SwitchOptionsActionPriority {
+                        interface: interface.clone(),
+                        priority: priority.to_string(),
+                    });
+                }
+                position += 2;
+            }
+            (word, _) => {
+                if result.limit.is_none() && word.parse::<u64>().is_ok() {
+                    result.limit = Some(word.to_string());
+                }
+                position += 1;
+            }
+        }
+    }
+    Some(result)
 }
 
 fn parse_vtep_source_interface(options: &ConfigLine) -> (Option<String>, Option<String>, Option<String>) {
@@ -144,6 +229,11 @@ pub(crate) fn parse_switch_options(options: &ConfigLine) -> SwitchOptions {
         mac_table_size: mac_limit(options, "mac-table-size"),
         interface_mac_limit: mac_limit(options, "interface-mac-limit"),
         interfaces: parse_interfaces(options),
+        mac_ip_table_size: field("mac-ip-table-size"),
+        interface_mac_ip_limit: field("interface-mac-ip-limit"),
+        mac_move_limit: parse_mac_move_limit(options),
+        no_mac_aging: has_leaf(options, "no-mac-aging"),
+        no_mac_ip_snooping: has_leaf(options, "no-mac-ip-snooping"),
     }
 }
 
@@ -267,6 +357,73 @@ mod tests {
         );
         assert_eq!(options.interfaces[1].name, "ge-0/0/2.0");
         assert!(!options.interfaces[1].mac_pinning && options.interfaces[1].interface_mac_limit.is_none());
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_vlan_level_statements() {
+        let options = options(
+            r#"
+    mac-ip-table-size 2000;
+    interface-mac-ip-limit 50;
+    no-mac-aging;
+    no-mac-ip-snooping;
+    mac-move-limit 5 packet-action drop-and-log;
+    interface ge-0/0/1.0 {
+        no-mac-aging;
+        static-mac 00:11:22:33:44:55 {
+            vlan-id 100;
+        }
+        static-mac 00:11:22:33:44:66 vlan-id 200;
+        static-mac-ip 192.0.2.10 {
+            mac-address [ 00:aa:bb:cc:dd:01 00:aa:bb:cc:dd:02 ];
+        }
+        static-mac-ip 2001:db8::10 {
+            mac-address 00:aa:bb:cc:dd:03;
+            router;
+        }
+    }
+"#,
+        );
+        assert_eq!(options.mac_ip_table_size.as_deref(), Some("2000"));
+        assert_eq!(options.interface_mac_ip_limit.as_deref(), Some("50"));
+        assert!(options.no_mac_aging && options.no_mac_ip_snooping);
+        let moves = options.mac_move_limit.unwrap();
+        assert_eq!(moves.limit.as_deref(), Some("5"));
+        assert_eq!(moves.packet_action.as_deref(), Some("drop-and-log"));
+        assert!(moves.action_priorities.is_empty());
+        let interface = &options.interfaces[0];
+        assert!(interface.no_mac_aging);
+        assert_eq!(interface.static_macs.len(), 2);
+        assert_eq!(interface.static_macs[0].address, "00:11:22:33:44:55");
+        assert_eq!(interface.static_macs[0].vlan_id.as_deref(), Some("100"));
+        assert_eq!(interface.static_macs[1].vlan_id.as_deref(), Some("200"));
+        assert_eq!(interface.static_mac_ips[0].address, "192.0.2.10");
+        assert_eq!(
+            interface.static_mac_ips[0].mac_addresses,
+            ["00:aa:bb:cc:dd:01", "00:aa:bb:cc:dd:02"]
+        );
+        assert!(!interface.static_mac_ips[0].router);
+        assert_eq!(interface.static_mac_ips[1].mac_addresses, ["00:aa:bb:cc:dd:03"]);
+        assert!(interface.static_mac_ips[1].router);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_mac_move_limit_action_priorities() {
+        let line_form = options("    mac-move-limit interface ge-0/0/1.0 action-priority 2;\n    mac-move-limit interface ge-0/0/2.0 action-priority 9;");
+        let moves = line_form.mac_move_limit.unwrap();
+        assert_eq!(moves.limit, None);
+        assert_eq!(moves.action_priorities.len(), 2);
+        assert_eq!(moves.action_priorities[0].interface, "ge-0/0/1.0");
+        assert_eq!(moves.action_priorities[0].priority, "2");
+        assert_eq!(moves.action_priorities[1].priority, "9");
+        let block = options("    mac-move-limit {\n        10;\n        packet-action shutdown;\n        interface ge-0/0/3.0 {\n            action-priority 1;\n        }\n    }");
+        let moves = block.mac_move_limit.unwrap();
+        assert_eq!(moves.limit.as_deref(), Some("10"));
+        assert_eq!(moves.packet_action.as_deref(), Some("shutdown"));
+        assert_eq!(moves.action_priorities[0].interface, "ge-0/0/3.0");
+        assert!(options("    mac-statistics;").mac_move_limit.is_none());
     }
 
     #[test]
