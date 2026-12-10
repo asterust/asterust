@@ -27,6 +27,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `routing_instances` | `routing-instances` |
 | `routing_options` | `routing-options` |
 | `policy_options` | `policy-options` |
+| `bridge_domains` | `bridge-domains` (also in a routing instance) |
 | `class_of_service` | `class-of-service` |
 | `firewall` | `firewall` |
 | `forwarding_options` | `forwarding-options` |
