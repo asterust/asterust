@@ -34,6 +34,7 @@
 //!
 //! - [Junos CLI Reference](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/index.html)
 
+pub mod analyzer;
 pub mod applications;
 pub mod class_of_service;
 pub mod device;

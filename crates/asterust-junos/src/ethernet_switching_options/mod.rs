@@ -2,7 +2,7 @@
 //! `ethernet-switching-options { ... }`.
 //!
 //! The Q-in-Q EtherType, the per-interface MAC learning and notification settings, the MAC lookup length and aging, MAC
-//! notification, nonstop bridging, port error disable, storm control and traceoptions. The `analyzer`,
+//! notification, nonstop bridging, port error disable, storm control, analyzers and traceoptions. The
 //! `secure-access-port`, `static`, `redundant-trunk-group`, `unknown-unicast-forwarding`, `voip` and the legacy
 //! `bpdu-block` (which has no statement page; `protocols layer2-control` replaces it) are not extracted so far.
 //!
@@ -28,6 +28,7 @@ mod storm_control;
 
 pub use storm_control::{StormControl, StormControlInterface};
 
+use crate::analyzer::{parse_analyzers, Analyzer};
 use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
 use crate::{arg_of, child_block, has_leaf, named_children, top_level};
 use asterust::config::{Config, ConfigLine};
@@ -59,6 +60,8 @@ pub struct EthernetSwitchingOptions {
     pub nonstop_bridging: bool,
     /// The `disable-timeout` of `port-error-disable`.
     pub port_error_disable_timeout: Option<String>,
+    /// The port mirroring analyzers of switches without the Enhanced Layer 2 Software.
+    pub analyzers: Vec<Analyzer>,
     pub storm_control: Option<StormControl>,
     pub traceoptions: Option<Traceoptions>,
 }
@@ -92,6 +95,7 @@ fn parse_ethernet_switching_options(options: &ConfigLine) -> EthernetSwitchingOp
         port_error_disable_timeout: child_block(options, "port-error-disable")
             .and_then(|block| arg_of(block, "disable-timeout"))
             .map(str::to_string),
+        analyzers: parse_analyzers(options),
         storm_control: child_block(options, "storm-control").map(parse_storm_control),
         traceoptions: parse_traceoptions(options),
     }

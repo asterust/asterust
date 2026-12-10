@@ -30,6 +30,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `class_of_service` | `class-of-service` |
 | `firewall` | `firewall` |
 | `forwarding_options` | `forwarding-options` |
+| `analyzer` | `analyzer` (in `ethernet-switching-options` and `forwarding-options`) |
 | `applications` | `applications` |
 | `services::rpm` | `services rpm` |
 | `services::rpm::twamp` | `services rpm twamp` |
