@@ -3,7 +3,7 @@
 //!
 //! DHCP snooping and the features built on it: dynamic ARP inspection, IP source guard, neighbor discovery inspection,
 //! option 82 and DHCPv6 options. The original CLI configures them at `ethernet-switching-options secure-access-port`,
-//! which is not read.
+//! which `ethernet_switching_options` reads.
 //!
 //! # See also
 //!

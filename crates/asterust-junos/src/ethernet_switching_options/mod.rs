@@ -3,7 +3,7 @@
 //!
 //! The Q-in-Q EtherType, the per-interface MAC learning and notification settings, the MAC lookup length and aging, MAC
 //! notification, nonstop bridging, port error disable, storm control, analyzers, static MAC addresses, redundant trunk groups, unknown unicast
-//! forwarding, VoIP and traceoptions. The `secure-access-port` and the legacy
+//! forwarding, VoIP, port security (`secure-access-port`) and traceoptions. The legacy
 //! `bpdu-block` (which has no statement page; `protocols layer2-control` replaces it) are not extracted so far.
 //!
 //! # See also
@@ -24,9 +24,14 @@
 //! - [traceoptions (EX Series)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-ethernet-switching-options.html)
 //! - [traceoptions (QFX Series)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-ethernet-switching-options-qfx-series.html)
 
+mod secure_access_port;
 mod static_mac;
 mod storm_control;
 
+pub use secure_access_port::{
+    SecureAccessInterface, SecureAccessLimit, SecureAccessPort, SecureAccessVlan, SecureCircuitId, SecureExamineFip,
+    SecureOption82, SecureRemoteId, SecureStaticBinding, SnoopingFile,
+};
 pub use static_mac::StaticMac;
 pub use storm_control::{StormControl, StormControlInterface};
 
@@ -38,6 +43,7 @@ use crate::switch_options::{
 };
 use crate::{arg_of, child_block, has_leaf, named_children, top_level};
 use asterust::config::{Config, ConfigLine};
+use secure_access_port::parse_secure_access_port;
 use static_mac::parse_static_macs;
 use storm_control::parse_storm_control;
 
@@ -71,6 +77,8 @@ pub struct EthernetSwitchingOptions {
     pub analyzers: Vec<Analyzer>,
     pub storm_control: Option<StormControl>,
     pub static_macs: Vec<StaticMac>,
+    /// The port security of switches with the original CLI.
+    pub secure_access_port: Option<SecureAccessPort>,
     pub redundant_trunk_groups: Vec<RedundantTrunkGroup>,
     pub unknown_unicast_forwarding: Vec<UnknownUnicastForwarding>,
     pub voip: Vec<VoipInterface>,
@@ -108,6 +116,7 @@ fn parse_ethernet_switching_options(options: &ConfigLine) -> EthernetSwitchingOp
             .map(str::to_string),
         analyzers: parse_analyzers(options),
         static_macs: parse_static_macs(options),
+        secure_access_port: child_block(options, "secure-access-port").map(parse_secure_access_port),
         redundant_trunk_groups: parse_redundant_trunk_groups(options),
         unknown_unicast_forwarding: parse_unknown_unicast_forwarding(options),
         voip: parse_voip(options),
