@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.18](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.17...asterust-junos-v0.5.18) - 2026-12-10
+
+### Added
+
+- *(junos)* read ethernet-switching-options secure-access-port
+- *(junos)* read redundant-trunk-group, unknown-unicast-forwarding, voip and static
+- *(junos)* read analyzers (port mirroring)
+- *(junos)* read ethernet-switching-options storm-control
+- *(junos)* read ethernet-switching-options
+- *(junos)* read the vlans mac-limit
+- *(junos)* read vlans dot1q-tunneling
+- *(junos)* read vlans switch-options
+- *(junos)* read switch-options
+- *(junos)* read the vlans of routing instances
+- *(junos)* read vlans vxlan
+
 ## [0.5.17](https://github.com/asterust/asterust/compare/asterust-junos-v0.5.16...asterust-junos-v0.5.17) - 2026-12-03
 
 ### Added
