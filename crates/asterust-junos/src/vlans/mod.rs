@@ -2,7 +2,7 @@
 //! `vlans { <name> { ... } }`.
 //!
 //! The VLANs of a switch: ID, members, Layer 3 interface, private VLAN settings and the filters and MAC aging of the
-//! VLAN. The `dot1q-tunneling`, `switch-options` and other sub-hierarchies are not extracted so
+//! VLAN. The `dot1q-tunneling` and other sub-hierarchies are not extracted so
 //! far, and `forwarding-options` only has `dhcp-security`, `fip-security`, `filter` and `flood`.
 //!
 //! # See also
@@ -24,6 +24,7 @@
 //! - [filter (VLANs)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/filter-bridging-ex-series.html)
 //! - [service-id](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/service-id-edit-switch-options-and-edit-vlans.html)
 //! - [no-arp-suppression](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-arp-suppression-edit-bridge-domains.html)
+//! - [switch-options (VLANs)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bridge-domains-edit-bridge-options.html)
 //! - [Example: Configuring PVLANs with Secondary VLAN Trunk Ports and Promiscuous Access Ports on a QFX Series Switch](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast-l2/topics/example/private-secondary-vlans-qfx-series.html), for the example behind the test
 
 mod dhcp_security;
@@ -42,6 +43,7 @@ pub use pvlan::{VlanPrivateVlan, VlanPvlan};
 pub use vxlan::VlanVxlan;
 
 use crate::interfaces::{parse_vlan_tags, VlanTags};
+use crate::switch_options::{parse_switch_options, SwitchOptions};
 use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, top_level};
 use asterust::config::{Config, ConfigLine};
 use forwarding_options::{filter_of, flood_input_of, parse_forwarding_options};
@@ -89,6 +91,8 @@ pub struct Vlan {
     pub no_arp_suppression: bool,
     pub forwarding_options: Option<VlanForwardingOptions>,
     pub vxlan: Option<VlanVxlan>,
+    /// The MAC learning and VXLAN settings of the VLAN.
+    pub switch_options: Option<SwitchOptions>,
 }
 
 /// Reads one VLAN from the block called `name`; also used for the VLANs of a routing instance.
@@ -129,6 +133,7 @@ pub(crate) fn parse_vlan(name: &str, vlan: &ConfigLine) -> Vlan {
         filter_output: filter_of(vlan, "output"),
         forwarding_options: child_block(vlan, "forwarding-options").map(parse_forwarding_options),
         vxlan: child_block(vlan, "vxlan").map(parse_vxlan),
+        switch_options: child_block(vlan, "switch-options").map(parse_switch_options),
         service_id: field("service-id"),
         no_arp_suppression: has_leaf(vlan, "no-arp-suppression"),
     }
@@ -271,6 +276,42 @@ vlans {
         assert_eq!(secondary.kind, "community");
         assert_eq!(secondary.vlan_id.as_deref(), Some("600"));
         assert!(vlans[2].pvlan.is_none() && vlans[2].interfaces.is_empty());
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_switch_options_of_a_vlan() {
+        let vlans = vlans(&juniper::parse_braces(
+            r#"
+vlans {
+    v10 {
+        vlan-id 10;
+        switch-options {
+            mac-table-size 500 {
+                packet-action drop;
+            }
+            mac-move-limit 5 packet-action shutdown;
+            no-mac-ip-snooping;
+            interface ge-0/0/1.0 {
+                no-mac-learning;
+            }
+        }
+    }
+    v20 {
+        vlan-id 20;
+    }
+}
+"#,
+        ));
+        let options = vlans[0].switch_options.as_ref().unwrap();
+        assert_eq!(options.mac_table_size.as_ref().unwrap().limit.as_deref(), Some("500"));
+        assert_eq!(
+            options.mac_move_limit.as_ref().unwrap().packet_action.as_deref(),
+            Some("shutdown")
+        );
+        assert!(options.no_mac_ip_snooping);
+        assert!(options.interfaces[0].no_mac_learning);
+        assert!(vlans[1].switch_options.is_none());
     }
 
     // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
