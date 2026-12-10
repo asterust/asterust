@@ -2,7 +2,7 @@
 //! `vlans { <name> { ... } }`.
 //!
 //! The VLANs of a switch: ID, members, Layer 3 interface, private VLAN settings and the filters and MAC aging of the
-//! VLAN. The `dot1q-tunneling` and other sub-hierarchies are not extracted so
+//! VLAN. The `switch-options` and `dot1q-tunneling` sub-hierarchies are read, the others are not extracted so
 //! far, and `forwarding-options` only has `dhcp-security`, `fip-security`, `filter` and `flood`.
 //!
 //! # See also
@@ -25,9 +25,11 @@
 //! - [service-id](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/service-id-edit-switch-options-and-edit-vlans.html)
 //! - [no-arp-suppression](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-arp-suppression-edit-bridge-domains.html)
 //! - [switch-options (VLANs)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bridge-domains-edit-bridge-options.html)
+//! - [dot1q-tunneling](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/dot1q-tunneling-edit-ethernet-switching-options-qinq-ex-series.html)
 //! - [Example: Configuring PVLANs with Secondary VLAN Trunk Ports and Promiscuous Access Ports on a QFX Series Switch](https://networkingdocs.hpe.com/documentation/us/en/software/junos/multicast-l2/topics/example/private-secondary-vlans-qfx-series.html), for the example behind the test
 
 mod dhcp_security;
+mod dot1q_tunneling;
 mod forwarding_options;
 mod interface;
 mod pvlan;
@@ -37,6 +39,7 @@ pub use dhcp_security::{
     VlanDhcpSecurity, VlanDhcpSecurityGroup, VlanDhcpSecurityInterface, VlanDhcpSecurityOverrides, VlanDhcpv6Options,
     VlanDhcpv6RelayOption, VlanOption82, VlanOption82CircuitId, VlanOption82RemoteId, VlanStaticBinding,
 };
+pub use dot1q_tunneling::{VlanDot1qTunneling, VlanLayer2ProtocolTunneling};
 pub use forwarding_options::{VlanFipInterface, VlanFipSecurity, VlanForwardingOptions};
 pub use interface::VlanInterface;
 pub use pvlan::{VlanPrivateVlan, VlanPvlan};
@@ -46,6 +49,7 @@ use crate::interfaces::{parse_vlan_tags, VlanTags};
 use crate::switch_options::{parse_switch_options, SwitchOptions};
 use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, top_level};
 use asterust::config::{Config, ConfigLine};
+use dot1q_tunneling::parse_dot1q_tunneling;
 use forwarding_options::{filter_of, flood_input_of, parse_forwarding_options};
 use interface::collect_interfaces;
 use pvlan::{parse_private_vlan, parse_pvlan};
@@ -93,6 +97,8 @@ pub struct Vlan {
     pub vxlan: Option<VlanVxlan>,
     /// The MAC learning and VXLAN settings of the VLAN.
     pub switch_options: Option<SwitchOptions>,
+    /// Q-in-Q tunneling; `Some` also for a bare `dot1q-tunneling;`.
+    pub dot1q_tunneling: Option<VlanDot1qTunneling>,
 }
 
 /// Reads one VLAN from the block called `name`; also used for the VLANs of a routing instance.
@@ -134,6 +140,7 @@ pub(crate) fn parse_vlan(name: &str, vlan: &ConfigLine) -> Vlan {
         forwarding_options: child_block(vlan, "forwarding-options").map(parse_forwarding_options),
         vxlan: child_block(vlan, "vxlan").map(parse_vxlan),
         switch_options: child_block(vlan, "switch-options").map(parse_switch_options),
+        dot1q_tunneling: child_block(vlan, "dot1q-tunneling").map(parse_dot1q_tunneling),
         service_id: field("service-id"),
         no_arp_suppression: has_leaf(vlan, "no-arp-suppression"),
     }
@@ -276,6 +283,90 @@ vlans {
         assert_eq!(secondary.kind, "community");
         assert_eq!(secondary.vlan_id.as_deref(), Some("600"));
         assert!(vlans[2].pvlan.is_none() && vlans[2].interfaces.is_empty());
+    }
+
+    // Adapted from the Ethernet Switching User Guide, Example: Configure Layer 2 Protocol Tunneling on EX Series
+    // Switches Without ELS Support (the `show vlans customer-1 dot1q-tunneling` results inside a `vlans` block); see the
+    // README "Sources".
+    #[test]
+    fn reads_the_guide_layer2_protocol_tunneling() {
+        let vlans = vlans(&juniper::parse_braces(
+            r#"
+vlans {
+    customer-1 {
+        dot1q-tunneling {
+            layer2-protocol-tunneling {
+                stp {
+                    drop-threshold 50;
+                    shutdown-threshold 100;
+                }
+            }
+        }
+    }
+}
+"#,
+        ));
+        let tunneling = vlans[0].dot1q_tunneling.as_ref().unwrap();
+        assert!(tunneling.customer_vlans.is_empty());
+        assert_eq!(tunneling.layer2_protocol_tunneling.len(), 1);
+        let stp = &tunneling.layer2_protocol_tunneling[0];
+        assert_eq!(stp.protocol, "stp");
+        assert_eq!(stp.drop_threshold.as_deref(), Some("50"));
+        assert_eq!(stp.shutdown_threshold.as_deref(), Some("100"));
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_dot1q_tunneling_forms() {
+        let vlans = vlans(&juniper::parse_braces(
+            r#"
+vlans {
+    bare {
+        dot1q-tunneling;
+    }
+    customers {
+        dot1q-tunneling {
+            customer-vlans [ 10 20-30 native ];
+            layer2-protocol-tunneling all;
+            layer2-protocol-tunneling lldp drop-threshold 20;
+            layer2-protocol-tunneling {
+                lacp;
+                cdp {
+                    shutdown-threshold 80;
+                }
+            }
+        }
+    }
+    none {
+        vlan-id 5;
+    }
+}
+"#,
+        ));
+        assert_eq!(vlans[0].dot1q_tunneling, Some(VlanDot1qTunneling::default()));
+        let tunneling = vlans[1].dot1q_tunneling.as_ref().unwrap();
+        assert_eq!(tunneling.customer_vlans, ["10", "20-30", "native"]);
+        let protocols: Vec<_> = tunneling
+            .layer2_protocol_tunneling
+            .iter()
+            .map(|p| {
+                (
+                    p.protocol.as_str(),
+                    p.drop_threshold.as_deref(),
+                    p.shutdown_threshold.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            protocols,
+            [
+                ("all", None, None),
+                ("lldp", Some("20"), None),
+                ("lacp", None, None),
+                ("cdp", None, Some("80")),
+            ]
+        );
+        assert!(vlans[2].dot1q_tunneling.is_none());
     }
 
     // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
