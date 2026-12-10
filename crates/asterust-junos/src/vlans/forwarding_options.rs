@@ -34,7 +34,7 @@ pub struct VlanFipInterface {
 
 /// The `fip-security` statement: FIP snooping of an FCoE VLAN on a switch with the Enhanced Layer 2 Software.
 ///
-/// The original CLI configures it at `ethernet-switching-options secure-access-port`, which is not read.
+/// The original CLI configures it at `ethernet-switching-options secure-access-port`, which `ethernet_switching_options` reads.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct VlanFipSecurity {
