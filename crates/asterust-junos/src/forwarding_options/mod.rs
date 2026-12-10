@@ -1,7 +1,7 @@
 //! `forwarding-options`
 //! `forwarding-options { ... }`.
 //!
-//! Only `hash-key` is extracted so far.
+//! Only `hash-key` and the `analyzer` are extracted so far.
 //!
 //! # See also
 //!
@@ -11,6 +11,7 @@ mod hash_key;
 
 pub use hash_key::{HashKey, HashKeyInet, HashKeyInet6, HashKeyMpls, HashKeyMultiservice};
 
+use crate::analyzer::{parse_analyzers, Analyzer};
 use crate::{child_block, top_level};
 use asterust::config::Config;
 use hash_key::parse_hash_key;
@@ -20,6 +21,8 @@ use hash_key::parse_hash_key;
 #[non_exhaustive]
 pub struct ForwardingOptions {
     pub hash_key: Option<HashKey>,
+    /// The port mirroring analyzers of switches with the Enhanced Layer 2 Software.
+    pub analyzers: Vec<Analyzer>,
 }
 
 /// Returns the top-level `forwarding-options` block, or `None` if it is not configured.
@@ -40,5 +43,6 @@ pub fn forwarding_options(config: &Config) -> Option<ForwardingOptions> {
     let options = top_level(config, "forwarding-options")?;
     Some(ForwardingOptions {
         hash_key: child_block(options, "hash-key").map(parse_hash_key),
+        analyzers: parse_analyzers(options),
     })
 }
