@@ -2,8 +2,8 @@
 //! `ethernet-switching-options { ... }`.
 //!
 //! The Q-in-Q EtherType, the per-interface MAC learning and notification settings, the MAC lookup length and aging, MAC
-//! notification, nonstop bridging, port error disable, storm control, analyzers and traceoptions. The
-//! `secure-access-port`, `static`, `redundant-trunk-group`, `unknown-unicast-forwarding`, `voip` and the legacy
+//! notification, nonstop bridging, port error disable, storm control, analyzers, static MAC addresses, redundant trunk groups, unknown unicast
+//! forwarding, VoIP and traceoptions. The `secure-access-port` and the legacy
 //! `bpdu-block` (which has no statement page; `protocols layer2-control` replaces it) are not extracted so far.
 //!
 //! # See also
@@ -24,14 +24,21 @@
 //! - [traceoptions (EX Series)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-ethernet-switching-options.html)
 //! - [traceoptions (QFX Series)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/traceoptions-edit-ethernet-switching-options-qfx-series.html)
 
+mod static_mac;
 mod storm_control;
 
+pub use static_mac::StaticMac;
 pub use storm_control::{StormControl, StormControlInterface};
 
 use crate::analyzer::{parse_analyzers, Analyzer};
 use crate::protocols::traceoptions::{parse_traceoptions, Traceoptions};
+use crate::switch_options::{
+    parse_redundant_trunk_groups, parse_unknown_unicast_forwarding, parse_voip, RedundantTrunkGroup,
+    UnknownUnicastForwarding, VoipInterface,
+};
 use crate::{arg_of, child_block, has_leaf, named_children, top_level};
 use asterust::config::{Config, ConfigLine};
+use static_mac::parse_static_macs;
 use storm_control::parse_storm_control;
 
 /// An `interfaces <name>` of `ethernet-switching-options`.
@@ -63,6 +70,10 @@ pub struct EthernetSwitchingOptions {
     /// The port mirroring analyzers of switches without the Enhanced Layer 2 Software.
     pub analyzers: Vec<Analyzer>,
     pub storm_control: Option<StormControl>,
+    pub static_macs: Vec<StaticMac>,
+    pub redundant_trunk_groups: Vec<RedundantTrunkGroup>,
+    pub unknown_unicast_forwarding: Vec<UnknownUnicastForwarding>,
+    pub voip: Vec<VoipInterface>,
     pub traceoptions: Option<Traceoptions>,
 }
 
@@ -96,6 +107,10 @@ fn parse_ethernet_switching_options(options: &ConfigLine) -> EthernetSwitchingOp
             .and_then(|block| arg_of(block, "disable-timeout"))
             .map(str::to_string),
         analyzers: parse_analyzers(options),
+        static_macs: parse_static_macs(options),
+        redundant_trunk_groups: parse_redundant_trunk_groups(options),
+        unknown_unicast_forwarding: parse_unknown_unicast_forwarding(options),
+        voip: parse_voip(options),
         storm_control: child_block(options, "storm-control").map(parse_storm_control),
         traceoptions: parse_traceoptions(options),
     }
