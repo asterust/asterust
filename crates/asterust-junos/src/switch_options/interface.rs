@@ -43,6 +43,7 @@ pub struct SwitchOptionsInterface {
     pub name: String,
     pub mac_pinning: bool,
     pub no_mac_learning: bool,
+    pub no_mac_notification: bool,
     /// 1 through 65535, from `mac-learning-priority <value> packet-action <action>`.
     pub mac_learning_priority: Option<String>,
     /// `discard`, the action for packets that arrive on an interface of lower priority.
@@ -93,6 +94,7 @@ pub(super) fn parse_interfaces(options: &ConfigLine) -> Vec<SwitchOptionsInterfa
                 name: name.to_string(),
                 mac_pinning: has_leaf(interface, "mac-pinning"),
                 no_mac_learning: has_leaf(interface, "no-mac-learning"),
+                no_mac_notification: has_leaf(interface, "no-mac-notification"),
                 mac_learning_priority: priority.as_ref().and_then(|words| words.first().map(|w| w.to_string())),
                 mac_learning_priority_packet_action: priority
                     .as_ref()

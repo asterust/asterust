@@ -2,9 +2,9 @@
 //! `switch-options { ... }`, also inside a routing instance and, as `vlans { <name> { switch-options { ... } } }`, in a VLAN.
 //!
 //! The VXLAN tunnel source, the static remote VTEPs, the route distinguisher and targets of a virtual switch, and the
-//! MAC table limits, the redundant trunk groups, the unknown unicast forwarding and VoIP. The
-//! `authentication-whitelist`, `interface-shutdown-action`, `mac-notification` and `network-isolation-profile`
-//! statements are not extracted so far.
+//! MAC table limits, MAC notification, the redundant trunk groups, the unknown unicast forwarding and VoIP. The
+//! `authentication-whitelist`, `interface-shutdown-action` and `network-isolation-profile` statements are not
+//! extracted so far.
 //!
 //! # See also
 //!
@@ -25,6 +25,8 @@
 //! - [switch-options (VLANs)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bridge-domains-edit-bridge-options.html)
 //! - [mac-ip-table-size](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-ip-table-size-edit-routing-instances.html)
 //! - [interface-mac-ip-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/interface-mac-ip-limit-edit-routing-instances.html)
+//! - [mac-notification](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-notification-edit-ethernet-switching-options-bridging.html)
+//! - [notification-interval](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/notification-interval-edit-ethernet-switching-options-bridging.html)
 //! - [mac-move-limit](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-move-limit-port-security.html)
 //! - [no-mac-aging](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-mac-aging-edit-vlans-switch-options.html)
 //! - [no-mac-ip-snooping](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/no-mac-ip-snooping-edit-vlans-switch-options.html)
@@ -122,6 +124,10 @@ pub struct SwitchOptions {
     pub redundant_trunk_groups: Vec<RedundantTrunkGroup>,
     pub unknown_unicast_forwarding: Vec<UnknownUnicastForwarding>,
     pub voip: Vec<VoipInterface>,
+    /// `mac-notification` is configured, even without an interval.
+    pub mac_notification: bool,
+    /// Seconds; 30 when `mac-notification` has no interval.
+    pub mac_notification_interval: Option<String>,
 }
 
 /// `<keyword> <limit>;`, optionally with a block holding `packet-action <action>;`.
@@ -249,6 +255,10 @@ pub(crate) fn parse_switch_options(options: &ConfigLine) -> SwitchOptions {
         redundant_trunk_groups: parse_redundant_trunk_groups(options),
         unknown_unicast_forwarding: parse_unknown_unicast_forwarding(options),
         voip: parse_voip(options),
+        mac_notification: child_block(options, "mac-notification").is_some(),
+        mac_notification_interval: child_block(options, "mac-notification")
+            .and_then(|block| arg_of(block, "notification-interval"))
+            .map(str::to_string),
     }
 }
 
@@ -441,6 +451,21 @@ mod tests {
         assert!(options("    mac-statistics;").mac_move_limit.is_none());
     }
 
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_mac_notification() {
+        let configured = options(
+            "    mac-notification {\n        notification-interval 60;\n    }\n    interface ge-0/0/3 {\n        no-mac-notification;\n    }\n    interface ge-0/0/4;",
+        );
+        assert!(configured.mac_notification);
+        assert_eq!(configured.mac_notification_interval.as_deref(), Some("60"));
+        assert!(configured.interfaces[0].no_mac_notification && !configured.interfaces[1].no_mac_notification);
+        let default = options("    mac-notification;");
+        assert!(default.mac_notification && default.mac_notification_interval.is_none());
+        assert!(!options("    mac-statistics;").mac_notification);
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
     #[test]
     fn reads_the_colored_tunnel_addresses() {
         let options = options("    vtep-source-interface {\n        lo0.0;\n        inet {\n            colored-tunnel-address 192.0.2.9;\n        }\n        inet6 {\n            colored-tunnel-address 2001:db8::9;\n        }\n    }");
