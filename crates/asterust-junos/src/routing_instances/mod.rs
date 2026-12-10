@@ -14,6 +14,7 @@ use crate::protocols::bgp::{parse_srv6, BgpSrv6};
 use crate::protocols::l2vpn::{parse_l2vpn, L2vpn};
 use crate::protocols::lldp::{parse_lldp, Lldp};
 use crate::protocols::pim::{parse_pim, Pim};
+use crate::switch_options::{parse_switch_options, SwitchOptions};
 use crate::vlans::{parse_vlans, Vlan};
 use crate::{active_children, arg_of, args_of, child_block, list_values, top_level};
 use asterust::config::{Config, ConfigLine};
@@ -45,6 +46,8 @@ pub struct RoutingInstance {
     pub pim: Option<Pim>,
     /// The `vlans` of an instance of type `virtual-switch`.
     pub vlans: Vec<Vlan>,
+    /// The `switch-options` of an instance of type `virtual-switch` or `evpn`.
+    pub switch_options: Option<SwitchOptions>,
 }
 
 impl RoutingInstance {
@@ -110,6 +113,7 @@ fn parse_instance(line: &ConfigLine) -> RoutingInstance {
             .and_then(|protocols| child_block(protocols, "pim"))
             .map(parse_pim),
         vlans: child_block(line, "vlans").map(parse_vlans).unwrap_or_default(),
+        switch_options: child_block(line, "switch-options").map(parse_switch_options),
     }
 }
 
