@@ -2,9 +2,9 @@
 //! `switch-options { ... }`, also inside a routing instance and, as `vlans { <name> { switch-options { ... } } }`, in a VLAN.
 //!
 //! The VXLAN tunnel source, the static remote VTEPs, the route distinguisher and targets of a virtual switch, and the
-//! MAC table limits. The `authentication-whitelist`, `interface-shutdown-action`, `mac-notification`,
-//! `network-isolation-profile`, `redundant-trunk-group`, `unknown-unicast-forwarding` and `voip` statements are not
-//! extracted so far.
+//! MAC table limits, the redundant trunk groups, the unknown unicast forwarding and VoIP. The
+//! `authentication-whitelist`, `interface-shutdown-action`, `mac-notification` and `network-isolation-profile`
+//! statements are not extracted so far.
 //!
 //! # See also
 //!
@@ -32,8 +32,14 @@
 //! - [static-remote-vtep-list](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/static-remote-vtep-list-edit-vlans-bridge-domains-vxlan.html), for the sample behind the test
 
 mod interface;
+mod redundant_trunk_group;
+mod unknown_unicast_forwarding;
+mod voip;
 
 pub use interface::{SwitchOptionsInterface, SwitchOptionsStaticMac, SwitchOptionsStaticMacIp};
+pub use redundant_trunk_group::{RedundantTrunkGroup, RedundantTrunkLink};
+pub use unknown_unicast_forwarding::UnknownUnicastForwarding;
+pub use voip::VoipInterface;
 
 use crate::{
     active_children, arg_of, args_of, child_block, has_leaf, list_values, named_children, split_name, statement_words,
@@ -41,6 +47,9 @@ use crate::{
 };
 use asterust::config::{Config, ConfigLine};
 use interface::parse_interfaces;
+pub(crate) use redundant_trunk_group::parse_redundant_trunk_groups;
+pub(crate) use unknown_unicast_forwarding::parse_unknown_unicast_forwarding;
+pub(crate) use voip::parse_voip;
 
 /// A limit with the action when it is exceeded: `mac-table-size <limit> { packet-action drop; }`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -110,6 +119,9 @@ pub struct SwitchOptions {
     pub mac_move_limit: Option<SwitchOptionsMacMoveLimit>,
     pub no_mac_aging: bool,
     pub no_mac_ip_snooping: bool,
+    pub redundant_trunk_groups: Vec<RedundantTrunkGroup>,
+    pub unknown_unicast_forwarding: Vec<UnknownUnicastForwarding>,
+    pub voip: Vec<VoipInterface>,
 }
 
 /// `<keyword> <limit>;`, optionally with a block holding `packet-action <action>;`.
@@ -234,6 +246,9 @@ pub(crate) fn parse_switch_options(options: &ConfigLine) -> SwitchOptions {
         mac_move_limit: parse_mac_move_limit(options),
         no_mac_aging: has_leaf(options, "no-mac-aging"),
         no_mac_ip_snooping: has_leaf(options, "no-mac-ip-snooping"),
+        redundant_trunk_groups: parse_redundant_trunk_groups(options),
+        unknown_unicast_forwarding: parse_unknown_unicast_forwarding(options),
+        voip: parse_voip(options),
     }
 }
 
