@@ -36,6 +36,7 @@ Typed views of common Juniper JunOS config statements, extracted from a config t
 | `services::rpm::twamp` | `services rpm twamp` |
 | `services::monitoring::twamp` | `services monitoring twamp` (Junos OS Evolved) |
 | `ethernet_switching_options` | `ethernet-switching-options` |
+| `multicast_snooping_options` | `multicast-snooping-options` (also in a routing instance) |
 | `switch_options` | `switch-options` |
 | `system` | `system` |
 | `vlans` | `vlans` |
