@@ -20,6 +20,7 @@
 //! - [primary-vlan](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/primary-vlan-edit-vlans-private-vlans-qfx-series.html)
 //! - [isolation-id](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/isolation-id-edit-vlans-ex-series.html)
 //! - [mac-table-aging-time](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-table-aging-time-bridging.html)
+//! - [mac-limit (VLAN)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mac-limit-edit-vlans-qfx-series.html)
 //! - [flood (VLANs)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/flood-edit-vlans.html)
 //! - [filter (VLANs)](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/filter-bridging-ex-series.html)
 //! - [service-id](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/service-id-edit-switch-options-and-edit-vlans.html)
@@ -47,7 +48,10 @@ pub use vxlan::VlanVxlan;
 
 use crate::interfaces::{parse_vlan_tags, VlanTags};
 use crate::switch_options::{parse_switch_options, SwitchOptions};
-use crate::{active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, top_level};
+use crate::{
+    active_children, arg_of, args_of, child_block, has_leaf, list_values, split_name, statement_words, top_level,
+    value_after,
+};
 use asterust::config::{Config, ConfigLine};
 use dot1q_tunneling::parse_dot1q_tunneling;
 use forwarding_options::{filter_of, flood_input_of, parse_forwarding_options};
@@ -85,6 +89,10 @@ pub struct Vlan {
     pub vlan_prune: bool,
     /// Seconds, or `unlimited`.
     pub mac_table_aging_time: Option<String>,
+    /// The maximum number of MAC addresses of the VLAN, from `mac-limit <limit>`.
+    pub mac_limit: Option<String>,
+    /// `log`, from `mac-limit <limit> action log`.
+    pub mac_limit_action: Option<String>,
     /// The filter of `flood { input <filter>; }`.
     pub flood_input: Option<String>,
     /// The filter of `filter input <filter>;`.
@@ -110,6 +118,7 @@ pub(crate) fn parse_vlan(name: &str, vlan: &ConfigLine) -> Vlan {
     if let Some(block) = vlan_id_block {
         collect_interfaces(block, &mut interfaces);
     }
+    let mac_limit_words = statement_words(vlan, "mac-limit");
     Vlan {
         name: name.to_string(),
         description: field("description"),
@@ -134,6 +143,11 @@ pub(crate) fn parse_vlan(name: &str, vlan: &ConfigLine) -> Vlan {
         }),
         vlan_prune: has_leaf(vlan, "vlan-prune"),
         mac_table_aging_time: field("mac-table-aging-time"),
+        mac_limit: mac_limit_words
+            .as_ref()
+            .and_then(|words| words.first())
+            .map(|w| w.to_string()),
+        mac_limit_action: mac_limit_words.as_ref().and_then(|words| value_after(words, "action")),
         flood_input: flood_input_of(vlan),
         filter_input: filter_of(vlan, "input"),
         filter_output: filter_of(vlan, "output"),
@@ -367,6 +381,38 @@ vlans {
             ]
         );
         assert!(vlans[2].dot1q_tunneling.is_none());
+    }
+
+    // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
+    #[test]
+    fn reads_the_mac_limit() {
+        let vlans = vlans(&juniper::parse_braces(
+            r#"
+vlans {
+    plain {
+        mac-limit 500;
+    }
+    logged {
+        mac-limit 1000 action log;
+    }
+    block {
+        mac-limit 20 {
+            action log;
+        }
+    }
+    none {
+        vlan-id 5;
+    }
+}
+"#,
+        ));
+        assert_eq!(vlans[0].mac_limit.as_deref(), Some("500"));
+        assert_eq!(vlans[0].mac_limit_action, None);
+        assert_eq!(vlans[1].mac_limit.as_deref(), Some("1000"));
+        assert_eq!(vlans[1].mac_limit_action.as_deref(), Some("log"));
+        assert_eq!(vlans[2].mac_limit.as_deref(), Some("20"));
+        assert_eq!(vlans[2].mac_limit_action.as_deref(), Some("log"));
+        assert!(vlans[3].mac_limit.is_none());
     }
 
     // Not from documentation: written from the CLI Reference syntax pages. See the README "Sources".
