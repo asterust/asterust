@@ -2,6 +2,7 @@
 
 use crate::applications::{applications, Applications};
 use crate::class_of_service::{class_of_service, ClassOfService};
+use crate::ethernet_switching_options::{ethernet_switching_options, EthernetSwitchingOptions};
 use crate::firewall::{firewall, Firewall};
 use crate::forwarding_options::{forwarding_options, ForwardingOptions};
 use crate::interfaces::{interfaces, Interface};
@@ -42,6 +43,7 @@ pub struct JunosDevice {
     pub forwarding_options: Option<ForwardingOptions>,
     pub applications: Option<Applications>,
     pub services: Option<Services>,
+    pub ethernet_switching_options: Option<EthernetSwitchingOptions>,
     pub switch_options: Option<SwitchOptions>,
     pub system: Option<System>,
     pub vlans: Vec<Vlan>,
@@ -66,6 +68,7 @@ impl JunosDevice {
             forwarding_options: forwarding_options(&config),
             applications: applications(&config),
             services: services(&config),
+            ethernet_switching_options: ethernet_switching_options(&config),
             switch_options: switch_options(&config),
             system: system(&config),
             vlans: vlans(&config),
