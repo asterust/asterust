@@ -42,6 +42,7 @@ pub mod ethernet_switching_options;
 pub mod firewall;
 pub mod forwarding_options;
 pub mod interfaces;
+pub mod multicast_snooping_options;
 pub mod policy_options;
 pub mod protocols;
 pub mod routing_instances;

@@ -6,6 +6,7 @@ use crate::ethernet_switching_options::{ethernet_switching_options, EthernetSwit
 use crate::firewall::{firewall, Firewall};
 use crate::forwarding_options::{forwarding_options, ForwardingOptions};
 use crate::interfaces::{interfaces, Interface};
+use crate::multicast_snooping_options::{multicast_snooping_options, MulticastSnoopingOptions};
 use crate::policy_options::{policy_options, PolicyOptions};
 use crate::protocols::{protocols, Protocols};
 use crate::routing_instances::{routing_instances, RoutingInstance};
@@ -44,6 +45,7 @@ pub struct JunosDevice {
     pub applications: Option<Applications>,
     pub services: Option<Services>,
     pub ethernet_switching_options: Option<EthernetSwitchingOptions>,
+    pub multicast_snooping_options: Option<MulticastSnoopingOptions>,
     pub switch_options: Option<SwitchOptions>,
     pub system: Option<System>,
     pub vlans: Vec<Vlan>,
@@ -69,6 +71,7 @@ impl JunosDevice {
             applications: applications(&config),
             services: services(&config),
             ethernet_switching_options: ethernet_switching_options(&config),
+            multicast_snooping_options: multicast_snooping_options(&config),
             switch_options: switch_options(&config),
             system: system(&config),
             vlans: vlans(&config),
