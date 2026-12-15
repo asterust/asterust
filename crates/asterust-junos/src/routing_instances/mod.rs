@@ -10,6 +10,7 @@
 //! - [vrf-import](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vrf-import-edit-routing-instances-vp.html)
 //! - [vrf-export](https://networkingdocs.hpe.com/documentation/us/en/software/junos/cli-reference/topics/ref/statement/vrf-export-edit-routing-instances-vp.html)
 
+use crate::bridge_domains::{parse_bridge_domains, BridgeDomain};
 use crate::multicast_snooping_options::{parse_multicast_snooping_options, MulticastSnoopingOptions};
 use crate::protocols::bgp::{parse_srv6, BgpSrv6};
 use crate::protocols::l2vpn::{parse_l2vpn, L2vpn};
@@ -47,6 +48,8 @@ pub struct RoutingInstance {
     pub pim: Option<Pim>,
     /// The `vlans` of an instance of type `virtual-switch`.
     pub vlans: Vec<Vlan>,
+    /// The `bridge-domains` of an instance of type `virtual-switch` or `vpls`.
+    pub bridge_domains: Vec<BridgeDomain>,
     /// The `switch-options` of an instance of type `virtual-switch` or `evpn`.
     pub switch_options: Option<SwitchOptions>,
     pub multicast_snooping_options: Option<MulticastSnoopingOptions>,
@@ -114,6 +117,9 @@ fn parse_instance(line: &ConfigLine) -> RoutingInstance {
         pim: child_block(line, "protocols")
             .and_then(|protocols| child_block(protocols, "pim"))
             .map(parse_pim),
+        bridge_domains: child_block(line, "bridge-domains")
+            .map(parse_bridge_domains)
+            .unwrap_or_default(),
         vlans: child_block(line, "vlans").map(parse_vlans).unwrap_or_default(),
         switch_options: child_block(line, "switch-options").map(parse_switch_options),
         multicast_snooping_options: child_block(line, "multicast-snooping-options")

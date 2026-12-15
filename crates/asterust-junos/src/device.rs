@@ -1,6 +1,7 @@
 //! Bundles one parsed Junos configuration with every supported view as a field.
 
 use crate::applications::{applications, Applications};
+use crate::bridge_domains::{bridge_domains, BridgeDomain};
 use crate::class_of_service::{class_of_service, ClassOfService};
 use crate::ethernet_switching_options::{ethernet_switching_options, EthernetSwitchingOptions};
 use crate::firewall::{firewall, Firewall};
@@ -49,6 +50,7 @@ pub struct JunosDevice {
     pub switch_options: Option<SwitchOptions>,
     pub system: Option<System>,
     pub vlans: Vec<Vlan>,
+    pub bridge_domains: Vec<BridgeDomain>,
 }
 
 impl JunosDevice {
@@ -75,6 +77,7 @@ impl JunosDevice {
             switch_options: switch_options(&config),
             system: system(&config),
             vlans: vlans(&config),
+            bridge_domains: bridge_domains(&config),
             config,
         }
     }

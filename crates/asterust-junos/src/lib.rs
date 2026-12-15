@@ -36,6 +36,7 @@
 
 pub mod analyzer;
 pub mod applications;
+pub mod bridge_domains;
 pub mod class_of_service;
 pub mod device;
 pub mod ethernet_switching_options;
